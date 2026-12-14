@@ -24,7 +24,6 @@ ACCENT, ACCENT_BG, DIM = "#FF6A3D", "#2A130C", "#262626"
 # ---------- what the cards say ----------
 ABOUT = ["Data engineer. Builds lakehouses and pipelines.",
          "Ships open-source tools for LLMs and Flask."]
-LOCATION = "Kandy, Sri Lanka"
 PROMPT = 'Try "pip install altr-oss"'
 STACK = [("python", "Python"), ("databricks", "Databricks"), ("apachespark", "Apache Spark"),
          ("apacheairflow", "Apache Airflow"), ("apachekafka", "Apache Kafka"), ("nextdotjs", "Next.js")]
@@ -409,13 +408,10 @@ def hero(stats):
     div = 344
     cx = (px + div) / 2
     b.append(t(cx, 76, "Pasindu Suraweera", 14.5, "p w", "middle"))
-    b.append(t(cx, 96, LOCATION, 12.5, "m", "middle"))
-    kcss, kbody = knot(cx, 122)
+    kcss, kbody = knot(cx, 108)
     b.append(kbody)
-    n = len(STACK)
-    gx = cx - (n * 16 + (n - 1) * 12) / 2
-    for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos under the knot
-        b.append(icon(slug, gx + k * 28, 334, 16, T))
+    for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos, bottom left
+        b.append(icon(slug, px + 24 + k * 28, 330, 16, T))
     b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"/>')
     x0, xr = div + 24, px + pw - 24
     b.append(t(x0, 80, "About", 13, "p w"))
@@ -439,7 +435,7 @@ def hero(stats):
     b.append(t(38, qy + 56, "? for shortcuts", 12, "m"))
     css = kcss + wcss + ("@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
                          "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr{animation:none}}")
-    title = (f"Pasindu Suraweera, {LOCATION}. A terminal-style card with a spinning ASCII knot. "
+    title = (f"Pasindu Suraweera. A terminal-style card with a spinning ASCII knot. "
              f"About: {' '.join(ABOUT)} Stack: {', '.join(n for _, n in STACK)}. Timeline: {fmt(total)} contributions in the last year, "
              "drawn as a pixel wave with a surfer.")
     return svg(W, H, title, "".join(b), css)
