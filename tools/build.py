@@ -524,10 +524,21 @@ def hero(stats):
 
 
 # ---------- dot-matrix stat cards ----------
-# Four cards on one clock. Each shows four slides; at every change a cursor line sweeps the card,
-# the new slide steps up into place, its value types itself out and its meter lights cell by cell.
-SLIDE, NSLIDES, START, CASCADE = 4.5, 4, 0.9, 0.15
-LOOP = SLIDE * NSLIDES
+# Four cards, each with its own pixel icon, its own graphic and its own rhythm.
+HEAT = ["#3a1c12", "#6e2f1a", "#b04422"]          # calendar levels below the accent
+PIXEL = {
+    "heat": ["##.##.##", "##.##.##", "........", "##.##.##", "##.##.##", "........", "##.##.##", "##.##.##"],
+    "code": ["..#..##..", ".#...#.#.", "#...#...#", ".#.#...#.", "..##..#.."],
+    "star": ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"],
+}
+ABBR = {"Python": "PY", "TypeScript": "TS", "JavaScript": "JS", "Shell": "SH", "Java": "JV", "Go": "GO",
+        "Rust": "RS", "C++": "C+", "C#": "C#", "Kotlin": "KT", "Swift": "SW", "Ruby": "RB", "PHP": "PH",
+        "Scala": "SC", "R": "R", "SQL": "SQ", "Dart": "DT", "Vue": "VU", "Svelte": "SV"}
+FLAME = [
+    ["...#...", "..##...", "..###..", ".####.#", ".#####.", "###.###", "##...##", ".#####."],
+    ["....#..", "...##..", "..###..", ".#####.", "######.", "###.###", "##...##", ".#####."],
+    ["...#...", "...##..", ".####..", ".#####.", ".######", "###.###", "##...##", ".#####."],
+]
 
 
 def fit(s, width, big, small=12):
@@ -535,79 +546,79 @@ def fit(s, width, big, small=12):
     return max(small, min(big, int((width / max(1, len(s)) - .5) / 0.6)))
 
 
-def pc(sec):
-    return f"{100 * sec / LOOP:.4f}%"
+def adv(size):
+    return .6 * size + .5
 
 
-def card_css(types):
-    """Keyframes shared by every card; `types` holds the character counts that need a typing wipe."""
-    css = [f"@keyframes sl{{0%{{opacity:0;transform:translateY(10px);animation-timing-function:steps(5,end)}}"
-           f"{pc(.3)}{{opacity:1;transform:none}}{pc(SLIDE - .3)}{{opacity:1;transform:none;animation-timing-function:steps(5,end)}}"
-           f"{pc(SLIDE)}{{opacity:0;transform:translateY(-10px)}}100%{{opacity:0;transform:translateY(-10px)}}}}"
-           f".sl{{opacity:0;animation:sl {LOOP:g}s infinite}}",
-           f"@keyframes on{{0%{{opacity:1}}{pc(SLIDE - .4)}{{opacity:0}}100%{{opacity:0}}}}"
-           f".on{{opacity:0;animation:on {LOOP:g}s steps(1,end) infinite}}",
-           f"@keyframes sw{{0%{{opacity:.5;transform:translateX(0);animation-timing-function:steps(24,end)}}"
-           f"8%{{opacity:.5;transform:translateX(var(--w))}}8.01%{{opacity:0}}100%{{opacity:0}}}}"
-           f".sw{{opacity:0;animation:sw {SLIDE:g}s infinite}}",
-           "@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.cb{stroke-dasharray:1}",
-           "@keyframes up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
-           ".cv{transform-box:fill-box;transform-origin:right}"]
-    for n in sorted(types):
-        end = .3 + n * .055
-        css.append(f"@keyframes ty{n}{{0%{{transform:scaleX(1)}}{pc(.3)}{{transform:scaleX(1);animation-timing-function:steps({n},end)}}"
-                   f"{pc(end)}{{transform:scaleX(0)}}100%{{transform:scaleX(0)}}}}"
-                   f"@keyframes tc{n}{{0%{{opacity:0}}{pc(.3)}{{opacity:1;transform:translateX(0);animation-timing-function:steps({n},end)}}"
-                   f"{pc(end)}{{opacity:1;transform:translateX(var(--w));animation-timing-function:steps(1,end)}}"
-                   f"{pc(end + .4)}{{opacity:0;transform:translateX(var(--w));animation-timing-function:steps(1,end)}}"
-                   f"{pc(end + .7)}{{opacity:1;transform:translateX(var(--w));animation-timing-function:steps(1,end)}}"
-                   f"{pc(end + 1.1)}{{opacity:0;transform:translateX(var(--w))}}100%{{opacity:0;transform:translateX(var(--w))}}}}")
-    css.append("@media(prefers-reduced-motion:reduce){*{animation:none!important}.s0,.s0 .on{opacity:1}.cv,.tc,.sw{display:none}}")
-    return "".join(css)
+def pix(rows, x, y, pitch=2.0, dot=1.6, fill=T):
+    return "".join(f'<rect x="{x + c * pitch:.1f}" y="{y + r * pitch:.1f}" width="{dot}" height="{dot}" fill="{fill}"/>'
+                   for r, row in enumerate(rows) for c, ch in enumerate(row) if ch == "#")
 
 
-def meter(x, y, frac, delay, h=8):
-    """24 dim cells, the first `frac` of them lighting up one after another."""
-    on = round(24 * max(0.0, min(1.0, frac or 0)))
+def rotor(key, n, per, frm, to, steps=4, tr=.5):
+    """Keyframes for n slides of `per` seconds that step in from `frm` and leave towards `to`."""
+    L = n * per
+    p = lambda sec: f"{100 * sec / L:.4f}%"
+    return (f"@keyframes {key}{{0%{{opacity:0;transform:{frm};animation-timing-function:steps({steps},end)}}"
+            f"{p(tr)}{{opacity:1;transform:none}}{p(per - tr)}{{opacity:1;transform:none;animation-timing-function:steps({steps},end)}}"
+            f"{p(per)}{{opacity:0;transform:{to}}}100%{{opacity:0;transform:{to}}}}}"
+            f".{key}{{opacity:0;animation:{key} {L:g}s infinite}}")
+
+
+def glow(key, n, per):
+    """On for one slide in n, in step with a rotor of the same timing."""
+    return (f"@keyframes {key}{{0%{{opacity:1}}{100 / n:.4f}%{{opacity:0}}100%{{opacity:0}}}}"
+            f".{key}{{opacity:0;animation:{key} {n * per:g}s steps(1,end) infinite}}")
+
+
+def slides(key, items, start, per):
+    return "".join(f'<g class="{key}{" r0" if i == 0 else ""}" style="animation-delay:{start + i * per:.2f}s">{it}</g>'
+                   for i, it in enumerate(items))
+
+
+def odometer(x, y, s, size, start, uid):
+    """The number rolls up digit by digit, the rightmost wheel spinning longest."""
+    a, defs, body, css = adv(size), [], [], []
+    for i, ch in enumerate(s):
+        cx = x + i * a
+        if not ch.isdigit():
+            body.append(t(f"{cx:.1f}", y, ch, size, "d p"))
+            continue
+        d = int(ch)
+        dist = (10 + d) * size
+        digits = "".join(f'<tspan x="{cx:.1f}" y="{y + k * size:.1f}">{k % 10}</tspan>' for k in range(11 + d))
+        defs.append(f'<clipPath id="{uid}{i}"><rect x="{cx - 1:.1f}" y="{y - size * .84:.1f}" width="{a + 1:.1f}" height="{size * .98:.1f}"/></clipPath>')
+        css.append(f"@keyframes {uid}{i}{{from{{transform:translateY(0)}}to{{transform:translateY(-{dist:.1f}px)}}}}")
+        body.append(f'<g clip-path="url(#{uid}{i})"><text class="d p" font-size="{size}" '
+                    f'style="transform:translateY(-{dist:.1f}px);animation:{uid}{i} {2.2 + i * .3:.2f}s cubic-bezier(.25,.8,.25,1) {start:.2f}s both">{digits}</text></g>')
+    return "".join(defs), "".join(body), "".join(css)
+
+
+def calendar(x, y, days, start):
+    """The last 24 weeks as a contribution calendar, filling in along a diagonal; today blinks."""
+    if not days:
+        return ""
+    last = date.fromisoformat(days[-1][0])
+    first = last - timedelta(days=(last.weekday() + 1) % 7) - timedelta(weeks=23)
+    vals = dict(days)
+    nz = sorted(c for _, c in days if c > 0)
+    q = [nz[int(len(nz) * f)] for f in (.25, .5, .75)] if nz else [1, 2, 3]
     out = []
-    for j in range(24):
-        cx = x + j * 7.0
-        out.append(f'<rect x="{cx:.1f}" y="{y}" width="5" height="{h}" rx="1" fill="{DIM}"/>')
-        if j < on:
-            out.append(f'<rect class="on" x="{cx:.1f}" y="{y}" width="5" height="{h}" rx="1" fill="{ACCENT}" '
-                       f'style="animation-delay:{delay + .3 + j * .03:.3f}s"/>')
+    for col in range(24):
+        for row in range(7):
+            dd = first + timedelta(days=col * 7 + row)
+            if dd > last:
+                continue
+            c = vals.get(dd.isoformat(), 0)
+            lvl = 0 if c == 0 else 1 + sum(c > v for v in q)
+            fill = DIM if lvl == 0 else (HEAT + [ACCENT])[lvl - 1]
+            cx, cy = x + col * 7, y + row * 5
+            out.append(f'<rect x="{cx}" y="{cy}" width="5" height="4" rx=".8" fill="{fill}" '
+                       f'style="animation:pop .2s steps(2,end) {start + (col + row) * .035:.3f}s both"/>')
+            if dd == last:
+                out.append(f'<rect class="bk" x="{cx}" y="{cy}" width="5" height="4" rx=".8" fill="{P}" '
+                           f'style="animation-delay:{start + 30 * .035 + .5:.2f}s"/>')
     return "".join(out)
-
-
-def columns(x, base, values, delay, hot=None, top=18):
-    """24 weekly columns rising one after another; `hot` indexes the ones drawn in the accent."""
-    peak = max(values) or 1
-    out = []
-    for j, v in enumerate(values):
-        hh = 3 + round((top - 3) * v / peak)
-        cx = x + j * 7.0
-        out.append(f'<rect x="{cx:.1f}" y="{base - 3}" width="5" height="3" rx="1" fill="{DIM}"/>')
-        fill = ACCENT if hot and j in hot else "#8a8a8a"
-        out.append(f'<rect class="on" x="{cx:.1f}" y="{base - hh}" width="5" height="{hh}" rx="1" fill="{fill}" '
-                   f'style="animation-delay:{delay + .3 + j * .03:.3f}s"/>')
-    return "".join(out)
-
-
-def slide(x, cw, k, n_of, delay, big, size, sub, detail, graphic, types):
-    """One slide: counter, a value that types itself out, two caption lines and a graphic."""
-    n = len(big)
-    types.add(n)
-    w = n * (0.6 * size + .5)
-    by = 86
-    cover = (f'<rect class="cv" x="{x + 15}" y="{by - size * .78:.1f}" width="{w + 2:.1f}" height="{size * .86:.1f}" '
-             f'fill="{BG}" style="animation:ty{n} {LOOP:g}s infinite {delay:.2f}s"/>')
-    cursor = (f'<rect class="tc" x="{x + 16}" y="{by - size * .72:.1f}" width="{max(3, size * .32):.1f}" height="{size * .74:.1f}" '
-              f'fill="{ACCENT}" style="--w:{w:.1f}px;opacity:0;animation:tc{n} {LOOP:g}s infinite {delay:.2f}s"/>')
-    body = (t(x + cw - 16, 30, f"{k + 1}/{n_of}", 13, "d m", "end")
-            + t(x + 16, by, big, size, "d p") + cover + cursor
-            + t(x + 16, 108, sub, 11, "d m") + (t(x + 16, 124, detail, 11, "d m") if detail else "") + graphic)
-    cls = "sl s0" if k == 0 else "sl"
-    return f'<g class="{cls}" style="animation-delay:{delay:.2f}s">{body}</g>'
 
 
 def stat_cards(stats):
@@ -615,99 +626,124 @@ def stat_cards(stats):
     cw = (W - 2 * L - 3 * gap) / 4
     inner = cw - 32
     xs = [L + i * (cw + gap) for i in range(4)]
-    b, types = [f'<defs>{"".join(f'<clipPath id="c{i}"><rect x="{xs[i] + 1:.1f}" y="14" width="{cw - 2:.1f}" height="{H - 18}"/></clipPath>' for i in range(4))}</defs>'], set()
-    days = stats.get("days") or []
-    weeks = stats["weeks"] or []
-    last24 = (weeks or [0] * 24)[-24:]
+    defs = [f'<clipPath id="c{i}"><rect x="{xs[i] + 1:.1f}" y="36" width="{cw - 2:.1f}" height="{H - 40}"/></clipPath>' for i in range(4)]
+    b, css = [], []
 
-    def when(c, k):
-        return START + c * CASCADE + k * SLIDE
-
-    def shell(c, label, slides):
+    def shell(c, label, icon_rows, body, counter=""):
         x = xs[c]
-        b.append(f'<rect class="cb" x="{x + .5}" y=".5" width="{cw - 1:.1f}" height="{H - 1}" rx="12" fill="{BG}" stroke="#2a2a2a" '
-                 f'pathLength="1" style="animation:dr .8s cubic-bezier(.65,0,.35,1) {c * .1:.2f}s both"/>')
-        b.append(f'<g style="animation:up .3s {EASE} {.35 + c * .1:.2f}s both">{t(x + 16, 30, label, 13, "d", extra=f" style=\"fill:{T}\"")}</g>')
-        b.append(f'<g clip-path="url(#c{c})">'
-                 f'<rect class="sw" x="{x + 1:.1f}" y="40" width="2" height="{H - 48}" fill="{P}" '
-                 f'style="--w:{cw - 4:.1f}px;animation-delay:{when(c, 0) - .25:.2f}s"/>{"".join(slides)}</g>')
+        b.append(f'<rect x="{x + .5}" y=".5" width="{cw - 1:.1f}" height="{H - 1}" rx="12" fill="{BG}" stroke="#2a2a2a" '
+                 f'pathLength="1" stroke-dasharray="1" style="animation:dr .8s cubic-bezier(.65,0,.35,1) {c * .1:.2f}s both"/>')
+        b.append(f'<g style="animation:up .3s {EASE} {.35 + c * .1:.2f}s both">{icon_rows}'
+                 f'{t(x + 38, 30, label, 13, "d", extra=f" style=\"fill:{T}\"")}</g>{counter}')
+        b.append(f'<g clip-path="url(#c{c})"><g style="animation:up .5s {EASE} {.5 + c * .12:.2f}s both">{body}</g></g>')
 
-    def deck(c, items):
-        """items: (big, big_size, sub, detail, graphic(delay)) — padded or cycled to four slides."""
-        items = items or [("—", 30, "NO DATA YET", "", lambda d: "")]
-        n_of = len(items)
-        out = []
-        for k in range(NSLIDES):
-            big, size, sub, detail, g = items[k % n_of]
-            d = when(c, k)
-            out.append(slide(xs[c], cw, k % n_of, n_of, d, big, size, sub, detail, g(d), types))
-        return out
-
-    # 1. contributions
-    total, active = stats["total"], stats["active"]
-    contrib = []
+    # 1. contributions: an odometer total, a caption ticker and the calendar
+    x = xs[0]
+    total, active, weeks, days = stats["total"], stats["active"], stats["weeks"] or [], stats.get("days") or []
     if total is not None:
-        x = xs[0]
-        best_i = max(range(len(weeks)), key=lambda i: weeks[i]) if weeks else None
-        hot_best = {best_i - (len(weeks) - 24)} if best_i is not None and best_i >= len(weeks) - 24 else set()
-        avg = round(sum(weeks) / len(weeks)) if weeks else 0
-        best = weeks[best_i] if best_i is not None else 0
-        recent = {20, 21, 22, 23}
         num = fmt(total)
-        contrib = [
-            (num, fit(num, inner, 34), "LAST 12 MONTHS", "WEEK BY WEEK", lambda d: columns(x + 16, 150, last24, d, recent)),
-            (str(avg), fit(str(avg), inner, 34), "PER WEEK", "ON AVERAGE", lambda d: columns(x + 16, 150, last24, d, recent)),
-            (str(best), fit(str(best), inner, 34), "BEST WEEK", "IN THE LAST YEAR", lambda d: columns(x + 16, 150, last24, d, hot_best)),
-            (f"{active}%", fit(f"{active}%", inner, 34), "OF DAYS ACTIVE", "", lambda d: meter(x + 16, 140, active / 100, d)),
-        ]
-    shell(0, "CONTRIBUTIONS", deck(0, contrib))
+        d_, body, c_ = odometer(x + 16, 80, num, fit(num, inner, 34), .6, "od")
+        defs.append(d_)
+        css.append(c_)
+        avg = round(sum(weeks) / len(weeks)) if weeks else 0
+        caps = ["LAST 12 MONTHS", f"{avg} A WEEK ON AVERAGE", f"BEST WEEK {max(weeks) if weeks else 0}", f"{active}% OF DAYS ACTIVE"]
+        css.append(rotor("ct", len(caps), 6.0, "translateY(6px)", "translateY(-6px)", 3, .45))
+        body += slides("ct", [t(x + 16, 102, cap, 11, "d m") for cap in caps], 3.0, 6.0)
+        body += calendar(x + 16, 116, days, .9)
+    else:
+        body = t(x + 16, 80, "—", 34, "d p") + t(x + 16, 102, "NO DATA YET", 11, "d m")
+    shell(0, "CONTRIBUTIONS", pix(PIXEL["heat"], x + 16, 21.5, 1.75, 1.4), body)
 
-    # 2. languages
+    # 2. languages: each one slides in from the right while its share of the bar lights up
     x = xs[1]
-    langs = [(n.upper(), fit(n.upper(), inner, 26), f"{p:.1f}% OF CODE", "", (lambda p: lambda d: meter(x + 16, 140, p / 100, d))(p))
-             for n, p in stats["langs"]]
-    shell(1, "LANGUAGES", deck(1, langs))
+    langs = stats["langs"] or [("—", 0)]
+    n, per = len(langs), 6.5
+    css += [rotor("lg", n, per, "translateX(14px)", "translateX(-14px)", 7), glow("lh", n, per)]
+    items = [t(x + 16, 80, nm.upper(), fit(nm.upper(), inner, 26), "d p")
+             + t(x + 16, 102, f"{pct:.1f}% OF CODE" if nm != "—" else "NO DATA YET", 11, "d m") for nm, pct in langs]
+    body = slides("lg", items, 1.0, per)
+    bar, legend, cx, span = [], [], x + 16, inner
+    total_pct = sum(p for _, p in langs) or 1
+    for k, (nm, pct) in enumerate(langs):
+        w = max(3, span * pct / max(100, total_pct))
+        bar.append(f'<rect x="{cx:.1f}" y="122" width="{w - 2:.1f}" height="8" rx="1" fill="{FRAME}"/>'
+                   f'<rect class="lh" x="{cx:.1f}" y="122" width="{w - 2:.1f}" height="8" rx="1" fill="{ACCENT}" style="animation-delay:{1.0 + k * per:.2f}s"/>')
+        cx += w
+        lx = x + 16 + k * 43
+        ab = ABBR.get(nm, nm[:2].upper())
+        legend.append(t(lx, 150, ab, 11, "d m") + f'<g class="lh" style="animation-delay:{1.0 + k * per:.2f}s">{t(lx, 150, ab, 11, "d p")}</g>')
+    if cx < x + 16 + span:
+        bar.append(f'<rect x="{cx:.1f}" y="122" width="{x + 16 + span - cx:.1f}" height="8" rx="1" fill="{DIM}"/>')
+    body += (f'<g style="transform-box:fill-box;transform-origin:left;animation:grow 1.2s steps(12,end) .9s both">{"".join(bar)}</g>'
+             + "".join(legend))
+    counter = slides("lg", [t(x + cw - 16, 30, f"{k + 1}/{n}", 13, "d m", "end") for k in range(n)], 1.0, per) if n > 1 else ""
+    shell(1, "LANGUAGES", pix(PIXEL["code"], x + 16, 23, 1.75, 1.4), body, counter)
 
-    # 3. notable contributions to other people's repositories
+    # 3. notable: repositories flip up like a departure board, beside a twinkling star
     x = xs[2]
-    notable = []
-    for r in stats["notable"]:
-        nm = r["name"].upper()
-        prs = f"{r['prs']} PR{'S' if r['prs'] != 1 else ''} MERGED"
-        stars = f"  ★{r['stars']:,}" if r["stars"] else ""
-        pop = math.log10(r["stars"] + 1) / 5           # a popularity meter: 100k stars fills it
-        notable.append((nm, fit(nm, inner, 26), r["owner"].upper(), prs + stars, (lambda f: lambda d: meter(x + 16, 140, f, d))(pop)))
-    shell(2, "NOTABLE", deck(2, notable))
+    notable = stats["notable"]
+    per = 8.0
+    if notable:
+        items = []
+        for r in notable:
+            nm = r["name"].upper()
+            prs = f"{r['prs']} PR{'S' if r['prs'] != 1 else ''} MERGED"
+            stars = f"{r['stars']:,}" if r["stars"] else "—"
+            items.append(t(x + 16, 80, nm, fit(nm, inner, 26), "d p") + t(x + 16, 100, r["owner"].upper(), 11, "d m")
+                         + t(x + 38, 134, stars, 18, "d p") + t(x + 16, 152, prs, 11, "d m"))
+        n = len(items)
+        css.append(rotor("nb", n, per, "translateY(12px)", "translateY(-12px)", 3, .45))
+        body = slides("nb", items, 1.2, per)
+        counter = slides("nb", [t(x + cw - 16, 30, f"{k + 1}/{n}", 13, "d m", "end") for k in range(n)], 1.2, per) if n > 1 else ""
+    else:
+        body, counter = t(x + 16, 80, "OPEN SOURCE", 22, "d p") + t(x + 16, 100, "PRS ON THE WAY", 11, "d m"), ""
+    body += f'<g class="tw">{pix(PIXEL["star"], x + 16, 120, 2.0, 1.6, ACCENT)}</g>'
+    shell(2, "NOTABLE", pix(PIXEL["star"], x + 16, 22, 1.75, 1.4), body, counter)
 
-    # 4. streaks
+    # 4. streak: a flickering flame, and the last 24 days lighting up like a fuse
     x = xs[3]
-    streak = []
-    if stats["streak"] is not None:
+    run, longest = stats["streak"], stats["longest"]
+    if run is not None:
+        big = str(run)
+        sz = 40
+        body = (t(x + 16, 84, big, sz, "d p") + t(x + 16 + len(big) * adv(sz) + 6, 84, "DAYS" if run != 1 else "DAY", 14, "d p")
+                + t(x + 16, 104, "CURRENT STREAK", 11, "d m"))
         counts = [c for _, c in days]
-        tail = counts[-24:] if counts else [0] * 24
-        run = stats["streak"]
-        lit = lambda d: "".join(
-            f'<rect x="{x + 16 + j * 7.0:.1f}" y="140" width="5" height="8" rx="1" fill="{DIM}"/>'
-            + (f'<rect class="on" x="{x + 16 + j * 7.0:.1f}" y="140" width="5" height="8" rx="1" '
-               f'fill="{ACCENT if j >= 24 - run else "#8a8a8a"}" style="animation-delay:{d + .3 + j * .03:.3f}s"/>' if v else "")
-            for j, v in enumerate(tail))
-        bd = max(days, key=lambda dc: dc[1]) if days else None
-        last30 = sum(1 for c in counts[-30:] if c > 0)
-        cur = f"{run} DAY{'S' if run != 1 else ''}"
-        lng = f"{stats['longest']} DAYS"
-        streak = [(cur, fit(cur, inner, 30), "CURRENT STREAK", "LAST 24 DAYS BELOW", lit),
-                  (lng, fit(lng, inner, 30), "LONGEST STREAK", "IN THE LAST YEAR", lit)]
-        if bd:
-            mon = date.fromisoformat(bd[0]).strftime("%b %d").upper()
-            streak.append((str(bd[1]), fit(str(bd[1]), inner, 30), "BEST DAY", f"ON {mon}", lit))
-        streak.append((f"{last30}/30", fit(f"{last30}/30", inner, 30), "DAYS ACTIVE", "IN THE LAST 30", lit))
-    shell(3, "STREAK", deck(3, streak))
+        bd = max(counts) if counts else 0
+        body += t(x + 16, 120, f"LONGEST {longest}  BEST DAY {bd}", 11, "d m")
+        tail = (counts[-24:] if counts else [0] * 24)
+        tail = [0] * (24 - len(tail)) + tail
+        hot = min(run, 24)
+        for j, v in enumerate(tail):
+            fill = ACCENT if j >= 24 - hot else ("#8a8a8a" if v else DIM)
+            body += (f'<rect x="{x + 16 + j * 7.0:.1f}" y="140" width="5" height="8" rx="1" fill="{fill}" '
+                     f'style="animation:pop .25s steps(2,end) {1.2 + j * .08:.2f}s both"/>')
+        if hot >= 2:
+            css.append(f"@keyframes sp{{0%{{opacity:1;transform:translateX(0);animation-timing-function:steps({hot - 1},end)}}"
+                       f"60%{{opacity:1;transform:translateX({(hot - 1) * 7}px)}}61%,100%{{opacity:0;transform:translateX({(hot - 1) * 7}px)}}}}"
+                       f".sp{{opacity:0;animation:sp 6s infinite {1.2 + 24 * .08 + .5:.2f}s}}")
+            body += f'<rect class="sp" x="{x + 16 + (24 - hot) * 7.0 + 1:.1f}" y="142" width="3" height="4" fill="{P}"/>'
+        fx, fy = x + cw - 16 - 21, 52
+        body += "".join(f'<g class="fl" style="animation-delay:{-k * .3:.2f}s">{pix(rows, fx, fy, 3.0, 2.4, ACCENT)}</g>'
+                        for k, rows in enumerate(FLAME))
+    else:
+        body = t(x + 16, 84, "—", 40, "d p") + t(x + 16, 104, "NO DATA YET", 11, "d m")
+    shell(3, "STREAK", pix(FLAME[0], x + 17, 20, 1.75, 1.4), body)
 
-    lang_txt = ", ".join(f"{n} {p:.0f}%" for n, p in stats["langs"]) or "unknown"
-    note_txt = ", ".join(r["name"] for r in stats["notable"]) or "none yet"
+    css.append(
+        "@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
+        "@keyframes up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}"
+        "@keyframes pop{from{opacity:0}to{opacity:1}}"
+        "@keyframes grow{from{transform:scaleX(0)}to{transform:none}}"
+        "@keyframes bk{50%{opacity:0}}.bk{opacity:0;animation:bk 2s steps(1) infinite}"
+        "@keyframes tw{0%,40%,100%{opacity:1}44%{opacity:.25}48%{opacity:1}52%{opacity:.4}56%{opacity:1}}.tw{animation:tw 7s steps(1,end) infinite}"
+        "@keyframes fl{0%{opacity:1}33.333%{opacity:0}100%{opacity:0}}.fl{opacity:0;animation:fl .9s steps(1,end) infinite}"
+        "@media(prefers-reduced-motion:reduce){*{animation:none!important}.r0,.fl:first-of-type,.lh:first-of-type{opacity:1}.bk,.sp{display:none}}")
+    lang_txt = ", ".join(f"{nm} {pc_:.0f}%" for nm, pc_ in stats["langs"]) or "unknown"
+    note_txt = ", ".join(r["name"] for r in notable) or "none yet"
     title = (f"{fmt(total)} contributions in the last year. Top languages: {lang_txt}. "
-             f"Merged pull requests to: {note_txt}. Current streak: {stats['streak']} days, longest {stats['longest']}.")
-    return svg(W, H, title, "".join(b), card_css(types), doto=True, medium=False)
+             f"Merged pull requests to: {note_txt}. Current streak: {run} days, longest {longest}.")
+    return svg(W, H, title, f"<defs>{''.join(defs)}</defs>" + "".join(b), "".join(css), doto=True, medium=False)
 
 
 # ---------- logos and link chips ----------
@@ -738,6 +774,7 @@ LIGHT = {
     "#6b6b6b": "#8c8c8c", "#4d4d4d": "#b4b4b4", "#9b9b9b": "#6e6e6e", "#f4f4f4": "#111111",
     "#8a8a8a": "#a3a3a3", "#c8c8c8": "#3d3d3d", "#c5cfd8": "#3d3d3d", "#ffd0ae": "#ffb07c",
     "#ff9a58": "#ff7a3d", "#ff6a3d": "#f2542a", "#2a130c": "#fde6dc",
+    "#3a1c12": "#fbd9c9", "#6e2f1a": "#f7b496", "#b04422": "#f3815a",
 }
 
 
