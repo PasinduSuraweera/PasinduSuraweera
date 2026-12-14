@@ -22,8 +22,9 @@ P, T, M = "#ededed", "#a1a1a1", "#6b6b6b"
 ACCENT, ACCENT_BG, DIM = "#FF6A3D", "#2A130C", "#262626"
 
 # ---------- what the cards say ----------
-ABOUT = ["Data engineer. Builds lakehouses and pipelines.",
-         "Ships open-source tools for LLMs and Flask."]
+ABOUT = ["Data person and perpetual builder working in analytics",
+         "and engineering. The rest of my time goes to open source",
+         "and applied AI"]
 PROMPT = 'Try "pip install altr-oss"'
 STACK = [("python", "Python"), ("databricks", "Databricks"), ("apachespark", "Apache Spark"),
          ("apacheairflow", "Apache Airflow"), ("apachekafka", "Apache Kafka"), ("nextdotjs", "Next.js")]
@@ -417,15 +418,17 @@ def hero(stats):
     b.append(t(x0, 80, "About", 13, "p w"))
     for k, line in enumerate(ABOUT):
         b.append(t(x0, 102 + k * 20, line, 13))
-    b.append(f'<path d="M{x0} 136H{xr}" stroke="{FRAME}" stroke-width="1"/>')
-    b.append(t(x0, 164, "Timeline", 13, "p w"))
+    dy = 102 + 20 * (len(ABOUT) - 1) + 14          # the Timeline block sits under however many About lines
+    b.append(f'<path d="M{x0} {dy}H{xr}" stroke="{FRAME}" stroke-width="1"/>')
+    b.append(t(x0, dy + 28, "Timeline", 13, "p w"))
     total = stats["total"]
-    b.append(t(xr, 164, f"{fmt(total)} contributions", 12, "m", "end"))
-    cols, rows = (xr - x0) // 4, 32
-    wcss, wbody = wave_group(stats["weeks"], x0, 180, cols, rows)
-    b.append(f'<rect x="{x0 - .5}" y="179.5" width="{cols * 4 + 1}" height="{rows * 4 + 1}" rx="3" fill="none" stroke="{LINE}"/>')
+    b.append(t(xr, dy + 28, f"{fmt(total)} contributions", 12, "m", "end"))
+    wy = dy + 44
+    cols, rows = (xr - x0) // 4, max(20, (py + ph - 46 - wy) // 4)
+    wcss, wbody = wave_group(stats["weeks"], x0, wy, cols, rows)
+    b.append(f'<rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" rx="3" fill="none" stroke="{LINE}"/>')
     b.append(wbody)
-    b.append(t(x0, 340, "drawn by Timeline ↗", 12, "m"))
+    b.append(t(x0, wy + rows * 4 + 26, "drawn by Timeline ↗", 12, "m"))
     # prompt
     qy = py + ph + 14
     b.append(f'<rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>')
