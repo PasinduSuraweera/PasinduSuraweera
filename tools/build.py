@@ -22,9 +22,8 @@ P, T, M = "#ededed", "#a1a1a1", "#6b6b6b"
 ACCENT, ACCENT_BG, DIM = "#FF6A3D", "#2A130C", "#262626"
 
 # ---------- what the cards say ----------
-ABOUT = ["Data person and perpetual builder working in analytics",
-         "and engineering. The rest of my time goes to open source",
-         "and applied AI"]
+ABOUT = ["Data engineering student and builder.",
+         "Contributes to open source, works on AI."]
 PROMPT = 'Try "pip install altr-oss"'
 STACK = [("python", "Python"), ("databricks", "Databricks"), ("apachespark", "Apache Spark"),
          ("apacheairflow", "Apache Airflow"), ("apachekafka", "Apache Kafka"), ("nextdotjs", "Next.js")]
