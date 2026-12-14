@@ -373,23 +373,25 @@ def knot(cx, top, n=72, step=0.1, size=10.5, lh=11):
 
 # ---------- hero card ----------
 def hero(stats):
-    W, H = 880, 452
+    W, H = 880, 468
     b = [card(0, 0, W, H, 12)]
     b.append(hline(1, W - 1, 34, "#0E1820"))
     for i in range(3):
         b.append(f'<circle cx="{20 + i * 18}" cy="17" r="5.5" fill="#26313A"/>')
     b.append(t(W / 2, 22, f"~/{LOGIN}", 12, "m", "middle"))
     # the panel
-    b.append(card(18, 52, W - 36, 310, 10, BG, "#2A3843"))
+    b.append(card(18, 52, W - 36, 326, 10, BG, "#2A3843"))
     label = LOGIN
     b.append(f'<rect x="30" y="44" width="{len(label) * 7.2 + 14:.0f}" height="16" fill="{BG}"/>')
     b.append(t(37, 56, label, 12, "p"))
     cx = 159
-    b.append(t(cx, 90, "Pasindu Suraweera", 15, "p w", "middle"))
-    kcss, kbody = knot(cx, 112)
+    b.append(t(cx, 88, "Pasindu Suraweera", 15, "p w", "middle"))
+    b.append(t(cx, 107, LOCATION, 11, "m", "middle"))
+    kcss, kbody = knot(cx, 128)
     b.append(kbody)
-    b.append(t(cx, 340, LOCATION, 12, "m", "middle"))
-    b.append(vline(304, 74, 342, "#22303B"))
+    for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos, bottom left
+        b.append(icon(slug, 40 + k * 26, 344, 15, "#C5CFD8"))
+    b.append(vline(304, 74, 358, "#22303B"))
     x0 = 326
     b.append(t(x0, 92, "About", 13, "p w"))
     for k, line in enumerate(ABOUT):
@@ -402,17 +404,17 @@ def hero(stats):
     b.append(card(x0 - 1, 200, cols * 4 + 2, rows * 4 + 2, 6, "#010406", "#0E1820"))
     wcss, wbody = wave_group(stats["weeks"], x0, 201, cols, rows)
     b.append(wbody)
-    b.append(t(x0, 342, "drawn by Timeline ↗", 11, "m"))
+    b.append(t(x0, 356, "drawn by Timeline ↗", 11, "m"))
     # prompt
-    b.append(card(18, 376, W - 36, 40, 10, BG, "#2A3843"))
-    b.append(t(34, 401, ">", 13, "p"))
-    b.append(f'<rect class="cr" x="50" y="388" width="8" height="16" fill="{P}"/>')
-    b.append(t(66, 401, PROMPT, 13, "m"))
-    b.append(t(24, 438, "? for shortcuts", 11, "m"))
+    b.append(card(18, 392, W - 36, 40, 10, BG, "#2A3843"))
+    b.append(t(34, 417, ">", 13, "p"))
+    b.append(f'<rect class="cr" x="50" y="404" width="8" height="16" fill="{P}"/>')
+    b.append(t(66, 417, PROMPT, 13, "m"))
+    b.append(t(24, 454, "? for shortcuts", 11, "m"))
     css = kcss + wcss + ("@keyframes cr{0%,49%{opacity:1}50%,100%{opacity:0}}.cr{animation:cr 1.1s steps(1,end) infinite}"
                          "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr{animation:none}}")
     title = (f"Pasindu Suraweera, {LOCATION}. A terminal-style card with a spinning ASCII knot. "
-             f"About: {' '.join(ABOUT)} Timeline: {fmt(total)} contributions in the last year, "
+             f"About: {' '.join(ABOUT)} Stack: {', '.join(n for _, n in STACK)}. Timeline: {fmt(total)} contributions in the last year, "
              "drawn as a pixel wave with a surfer.")
     return svg(W, H, title, "".join(b), css)
 
@@ -523,7 +525,7 @@ def stat_cards(stats):
     return svg(W, H, title, "".join(b), "".join(css), doto=True, medium=False)
 
 
-# ---------- stack row and link chips ----------
+# ---------- logos and link chips ----------
 def icon_path(slug):
     with open(f"{ICONS}/{slug}.svg") as f:
         return re.search(r' d="([^"]+)"', f.read()).group(1)
@@ -534,31 +536,13 @@ def icon(slug, x, y, size, color=T):
     return f'<path transform="translate({x} {y}) scale({s:g})" fill="{color}" d="{icon_path(slug)}"/>'
 
 
-def stack():
-    W, H = 880, 76
-    chips, widths = [], []
-    for slug, name in STACK:
-        widths.append(int(38 + len(name) * 7.2 + 14))
-    total = sum(widths) + 8 * (len(widths) - 1)
-    x = (W - total) / 2
-    b = [t(W / 2, 13, "STACK", 11, "m", "middle", ' letter-spacing="1"')]
-    for (slug, name), w in zip(STACK, widths):
-        b.append(card(x, 28, w, 36, 8))
-        b.append(icon(slug, x + 13, 38, 16, "#C5CFD8"))
-        b.append(t(x + 38, 50.5, name, 12, "p", extra=' style="fill:#C5CFD8"'))
-        x += w + 8
-    return svg(W, H, "Stack: " + ", ".join(n for _, n in STACK), "".join(b), medium=False)
-
-
-GLOBE = (f'<g transform="translate(13 11)" fill="none" stroke="#C5CFD8" stroke-width="1.3"><circle cx="7" cy="7" r="6.3"/>'
+GLOBE = (f'<g transform="translate(11 11)" fill="none" stroke="#C5CFD8" stroke-width="1.3"><circle cx="7" cy="7" r="6.3"/>'
          f'<ellipse cx="7" cy="7" rx="2.7" ry="6.3"/><line x1=".7" y1="7" x2="13.3" y2="7"/></g>')
 
 
 def chip(label, mark):
-    w = int(38 + len(label) * 7.2 + 34)
-    b = [card(0, 0, w, 36, 8), mark, vline(36, 6, 30, "#22303B"),
-         t(48, 23, label, 12, "p", extra=' style="fill:#C5CFD8"'), t(w - 12, 23, "↗", 12, "m", "end")]
-    return svg(w, 36, label, "".join(b), medium=False)
+    """An icon-only link button; the label is its accessible title."""
+    return svg(36, 36, label, card(0, 0, 36, 36, 8) + mark, medium=False)
 
 
 def write(name, content):
@@ -571,9 +555,8 @@ if __name__ == "__main__":
     st = stats_from(fetch())
     write("hero.svg", hero(st))
     write("stats.svg", stat_cards(st))
-    write("stack.svg", stack())
     write("link-site.svg", chip("pasindusuraweera.com", GLOBE))
     write("link-linkedin.svg", chip("pasindu-suraweera-03s",
-                                    t(18, 23, "in", 13, "w", "middle", ' style="fill:#C5CFD8"')))
+                                    t(18, 23, "in", 14, "w", "middle", ' style="fill:#C5CFD8;font-weight:600"')))
     write("link-x.svg", chip("@pasindu__s", icon("x", 11, 11, 14, "#C5CFD8")))
     write("link-instagram.svg", chip("pasindu__suraweera", icon("instagram", 10, 10, 16, "#C5CFD8")))

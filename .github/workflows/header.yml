@@ -35,7 +35,7 @@ jobs:
         run: python tools/build.py
       - name: Commit cards if they changed
         run: |
-          git add -- assets/hero.svg assets/stats.svg assets/stack.svg assets/link-*.svg
+          git add -- assets/hero.svg assets/stats.svg assets/link-*.svg
           if git diff --cached --quiet; then
             exit 0
           fi
