@@ -310,200 +310,209 @@ def wave_group(weeks, x, y, cols, rows, dur=33):
 
 
 # ---------- the spinning ASCII knot ----------
-def knot_frame(i, n, W=40, H=20):
-    chars = ".,-~:;=!*#$@"
-    out = [[" "] * W for _ in range(H)]
-    zb = [[-1e9] * W for _ in range(H)]
+ART = {"cols": 40, "rows": 18, "size": 9.6}
+_KNOT = None
+
+
+def knot_points():
+    """Sample a (2,3) torus knot tube once: points and their normals."""
+    global _KNOT
+    if _KNOT is None:
+        U, V, e, tube = 1500, 44, 1e-3, 0.42
+        t = np.arange(U) / U * 2 * np.pi
+
+        def curve(t):
+            r = np.cos(3 * t) + 2.1
+            return np.stack([r * np.cos(2 * t), r * np.sin(2 * t), -np.sin(3 * t) * 1.15], -1)
+
+        def norm(v):
+            return v / np.linalg.norm(v, axis=-1, keepdims=True)
+        c = curve(t)
+        T = norm(curve(t + e) - curve(t - e))
+        N = norm(norm(curve(t + 2 * e) - c) - T)
+        B = np.cross(T, N)
+        a = np.arange(V) / V * 2 * np.pi
+        n = N[:, None, :] * np.cos(a)[None, :, None] + B[:, None, :] * np.sin(a)[None, :, None]
+        _KNOT = ((c[:, None, :] + tube * n).reshape(-1, 3), n.reshape(-1, 3))
+    return _KNOT
+
+
+def knot_frame(i, n):
+    cols, rows = ART["cols"], ART["rows"]
     th = 2 * math.pi * i / n
     # a slow wander: overlapping swings on three axes that ease, drift and turn back.
     # Cosines only, so frame i matches frame n - i and the second half of the loop reuses the first.
-    A = 0.5 + 0.4 * math.cos(th) + 0.15 * math.cos(3 * th)
+    A = 0.72 + 0.3 * math.cos(th) + 0.08 * math.cos(3 * th)     # tilt stays between Leon's limits, never face-on
     B = 0.4 * math.cos(2 * th) - 0.1 * math.cos(th)
     C = 0.15 * math.cos(3 * th)
-    cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
-    cC, sC = math.cos(C), math.sin(C)
-
-    def P_(u):
-        r = math.cos(3 * u) + 2.4
-        return (r * math.cos(2 * u), r * math.sin(2 * u), -math.sin(3 * u) * 1.2)
-
-    def nrm(v):
-        l = math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2) or 1
-        return (v[0] / l, v[1] / l, v[2] / l)
-
-    def cr(a, b):
-        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    cA, sA, cB, sB, cC, sC = math.cos(A), math.sin(A), math.cos(B), math.sin(B), math.cos(C), math.sin(C)
 
     def rot(v):
-        x, y, z = v[0], v[1] * cA - v[2] * sA, v[1] * sA + v[2] * cA
+        x, y, z = v[:, 0], v[:, 1] * cA - v[:, 2] * sA, v[:, 1] * sA + v[:, 2] * cA
         x, z = x * cB - z * sB, x * sB + z * cB
-        return (x * cC - y * sC, x * sC + y * cC, z)
-    L = nrm((-0.4, 0.7, -1))
-    for a in range(700):
-        u = a / 700 * 2 * math.pi
-        c, c2 = P_(u), P_(u + 0.002)
-        T_ = nrm((c2[0] - c[0], c2[1] - c[1], c2[2] - c[2]))
-        Bn = nrm(cr(T_, c))
-        N = cr(Bn, T_)
-        for j in range(24):
-            v = j / 24 * 2 * math.pi
-            cv, sv = math.cos(v), math.sin(v)
-            nn = (N[0] * cv + Bn[0] * sv, N[1] * cv + Bn[1] * sv, N[2] * cv + Bn[2] * sv)
-            p = rot((c[0] + .48 * nn[0], c[1] + .48 * nn[1], c[2] + .48 * nn[2]))
-            rn = rot(nn)
-            ooz = 1 / (p[2] + 9)
-            x, y = round(W / 2 + 38 * p[0] * ooz), round(H / 2 - 19 * p[1] * ooz)
-            if 0 <= x < W and 0 <= y < H and ooz > zb[y][x]:
-                zb[y][x] = ooz
-                d = rn[0] * L[0] + rn[1] * L[1] + rn[2] * L[2]
-                lum = max(0.0, min(1.0, 0.15 + 0.85 * d))
-                out[y][x] = chars[min(11, int(lum * 12))]
-    return ["".join(r) for r in out]
+        return np.stack([x * cC - y * sC, x * sC + y * cC, z], -1)
+    pts, nrm = knot_points()
+    P, Nn = rot(pts), rot(nrm)
+    ooz = 1 / (P[:, 2] + 7.2)
+    col = np.rint(cols / 2 + 15.4 * P[:, 0] * ooz / 0.6).astype(int)
+    row = np.rint(rows / 2 - 15.4 * P[:, 1] * ooz).astype(int)
+    ok = (col >= 0) & (col < cols) & (row >= 0) & (row < rows)
+    k, z = (row * cols + col)[ok], ooz[ok]
+    L = np.array([-0.4, 0.8, -1.0]); L /= np.linalg.norm(L)
+    lum = (Nn[ok] @ L + 1) / 2
+    ramp = ".,-~:;=!*#$@"
+    ch = np.minimum(len(ramp) - 1, np.floor(lum ** 1.6 * len(ramp)).astype(int))
+    order = np.lexsort((z, k))                     # nearest point last in each cell
+    last = np.r_[k[order][1:] != k[order][:-1], True]
+    grid = np.full(cols * rows, " ", dtype="<U1")
+    grid[k[order][last]] = np.array(list(ramp))[ch[order][last]]
+    return ["".join(grid[r * cols:(r + 1) * cols]) for r in range(rows)]
 
 
 def shade(line):
-    """Group a knot line into runs of dark, mid and bright characters."""
+    """Group a knot line into runs of dark, mid and bright characters (dark is the text's own fill)."""
     ramp = ".,-~:;=!*#$@"
 
     def cls(ch):
-        if ch == " ":
-            return None
         i = ramp.index(ch)
-        return "kd" if i <= 3 else ("km" if i <= 8 else "kh")
-    # dark is the text's own fill, so dark runs need no tspan of their own
-    out, run, cur = [], "", "start"
+        return "kd" if i <= 3 else ("km" if i <= 7 else "kh")
+    out, run, cur = [], "", None
     for ch in line:
-        c = cls(ch) or cur
+        c = cur if ch == " " else cls(ch)
         if c != cur and run:
-            out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None, "kd") else esc(run))
+            out.append(esc(run) if cur in (None, "kd") else f'<tspan class="{cur}">{esc(run)}</tspan>')
             run = ""
         cur = c
         run += ch
     if run:
-        out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None, "kd") else esc(run))
+        out.append(esc(run) if cur in (None, "kd") else f'<tspan class="{cur}">{esc(run)}</tspan>')
     return "".join(out)
 
 
-def knot(cx, top, n=120, step=0.1, size=9.8, lh=10.4):
-    """The tumbling knot as a flipbook. The wander is mirrored, so only n/2 + 1 drawings are
-    needed: each shows at step i on the way out and again at step n - i on the way back."""
-    W = 40
-    x0 = cx - W * size * 0.6 / 2
+def knot(n=120, step=0.1):
+    """The tumbling knot as a flipbook, drawn from its top-left corner. The wander is mirrored, so
+    only n/2 + 1 drawings are needed: each shows at step i on the way out and at step n - i on the way back."""
+    size = ART["size"]
+    adv = size * 0.6
     pct = lambda k: f"{100 * k / n:.4f}%"
     frames, keys = [], []
     for i in range(n // 2 + 1):
         lines = knot_frame(i, n)
-        txt = "".join(f'<tspan x="{x0:.1f}" y="{top + k * lh}">{shade(l.rstrip())}</tspan>'
-                      for k, l in enumerate(lines) if l.strip())
+        txt = "".join(f'<tspan x="{(len(l) - len(l.lstrip())) * adv:.1f}" y="{(r + 1) * size - 2:.1f}">{shade(l.strip())}</tspan>'
+                      for r, l in enumerate(lines) if l.strip())
         shows = sorted({i, (n - i) % n})
         kf = "".join(f"{pct(k)}{{opacity:1}}{pct(k + 1)}{{opacity:0}}" for k in shows)
         keys.append(f"@keyframes k{i}{{0%{{opacity:0}}{kf}100%{{opacity:0}}}}")
-        frames.append(f'<text class="kn kd" font-size="{size}" xml:space="preserve" '
-                      f'style="animation-name:k{i}">{txt}</text>')
-    css = "".join(keys) + f".kn{{opacity:0;animation:k0 {n * step:.3f}s steps(1,end) infinite}}"
+        frames.append(f'<text class="kn kd" xml:space="preserve" style="animation-name:k{i}">{txt}</text>')
+    css = "".join(keys) + f".kn{{font-size:{size}px;opacity:0;animation:k0 {n * step:.3f}s steps(1,end) infinite}}"
     return css, "".join(frames)
 
 
-# ---------- hero card ----------
-# ---------- the load-in: a warp of ASCII streaks, the knot flies in, the card draws itself ----------
+# ---------- hero card, laid out to Leon's measurements ----------
+# the load-in: a warp of ASCII streaks, the knot flies in, the card draws itself
 EASE = "cubic-bezier(.2,.8,.2,1)"
 
 
-def warp(cx, cy, n=84, seed=7):
-    """ASCII characters streaking out from the centre, like jumping to light speed."""
+def warp(cx, cy, n=90, seed=7):
+    """ASCII characters streaming out of the centre, turned along their path and stretched as they pass."""
     rnd = np.random.default_rng(seed)
     css, body = [], []
     for i in range(n):
-        ang = rnd.uniform(0, 2 * math.pi)
-        deg = math.degrees(ang)
-        dist = rnd.uniform(470, 640)
-        ex, ey = cx + dist * math.cos(ang), cy + dist * math.sin(ang)
-        ch = rnd.choice(list("--------*+.."))
-        streak = ch == "-"
+        a, reach = rnd.uniform(0, 2 * math.pi), 360 + rnd.uniform(0, 260)
+        dx, dy = math.cos(a) * reach, math.sin(a) * reach * 0.62
+        deg = math.degrees(math.atan2(dy, dx))
+        dur = 0.5 + rnd.uniform(0, 0.55)
+        delay = 0.1 + rnd.uniform(0, dur)
+        streak = i % 3 != 0
+        ch = "-" if streak else [".", "+", "*"][2 if i % 9 == 0 else i % 2]
         end = "scale(5,1.1)" if streak else "scale(2.4)"
-        dur, delay = rnd.uniform(.6, .9), rnd.uniform(.15, .75)
-        reps = max(1, int((2.9 - delay) // dur))
         css.append(f"@keyframes w{i}{{0%{{opacity:0;transform:translate({cx}px,{cy}px) rotate({deg:.0f}deg) scale(.3)}}"
-                   f"30%{{opacity:1}}100%{{opacity:0;transform:translate({ex:.0f}px,{ey:.0f}px) rotate({deg:.0f}deg) {end}}}}}"
-                   f".w{i}{{animation:w{i} {dur:.2f}s cubic-bezier(.6,0,1,.5) {delay:.2f}s {reps} both}}")
-        fill = P if i % 4 == 0 else T
-        body.append(f'<text class="w{i}" font-size="14" text-anchor="middle" fill="{fill}">{esc(ch)}</text>')
-    css.append("@keyframes wo{0%,90%{opacity:1}100%{opacity:0}}.warp{animation:wo 3.2s linear both}")
+                   f"30%{{opacity:1}}100%{{opacity:0;transform:translate({cx + dx:.0f}px,{cy + dy:.0f}px) rotate({deg:.0f}deg) {end}}}}}"
+                   f".w{i}{{animation:w{i} {dur:.2f}s cubic-bezier(.6,0,1,.5) {delay:.2f}s {math.ceil((3.1 - delay) / dur)} both}}")
+        body.append(f'<text class="w{i}" font-size="14" text-anchor="middle" fill="{T if i % 4 else P}">{esc(ch)}</text>')
+    css.append("@keyframes wo{0%,87.5%{opacity:1}100%{opacity:0}}.warp{animation:wo 3.2s linear both}")
     return "".join(css), f'<g class="warp">{"".join(body)}</g>'
 
 
-def reveal(start, kind="up", origin=None):
+def reveal(start, kind="up", origin=None, dur=.22):
     """Style for an element that fades into place `start` seconds after load."""
     o = f"transform-origin:{origin};" if origin else ""
-    return f' style="{o}animation:{kind} .45s {EASE} {start:.2f}s both"'
+    return f' style="{o}animation:{kind} {dur}s {EASE} {start:.2f}s both"'
 
 
 def hero(stats):
-    W, H = 880, 446
-    b = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="12" fill="{BG}"/>']
-    wcss_intro, wbody_intro = warp(W / 2, H / 2)
+    W, H, L, R, TOP = 846, 378, 5, 841, 30
+    BX, BY, BW, BH = 24, 46, 798, 248
+    DIV = 330
+    b = [f'<defs><clipPath id="win"><rect x="{L}" y="0" width="{R - L}" height="{H - 4}" rx="12"/></clipPath></defs>',
+         f'<rect x="{L}" y="0" width="{R - L}" height="{H - 4}" rx="12" fill="{BG}"/><g clip-path="url(#win)">']
+    cx, cy = W / 2, (H + 8) / 2
+    wcss_intro, wbody_intro = warp(cx, cy)
     b.append(wbody_intro)
-    bar = [f'<path d="M0 12a12 12 0 0 1 12-12h{W - 24}a12 12 0 0 1 12 12v18H0z" fill="{BAR}"/>']
-    for i in range(3):
-        bar.append(f'<circle cx="{20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>')
-    bar.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
-    b.append(f'<g{reveal(2.85, "fade")}>{"".join(bar)}</g>')
     # the panel draws its own border, then everything fades up in reading order
-    px, py, pw, ph = 24, 46, W - 48, 318
-    b.append(f'<rect class="dr" x="{px}" y="{py}" width="{pw}" height="{ph}" rx="8" fill="none" stroke="{FRAME}" '
+    b.append(f'<rect class="dr" x="{BX}" y="{BY}" width="{BW}" height="{BH}" rx="8" fill="none" stroke="{FRAME}" '
              f'stroke-width="1.2" pathLength="1"/>')
-    b.append(f'<g{reveal(3.55)}><rect x="38" y="{py - 8}" width="{len(LOGIN) * 7.8 + 14:.0f}" height="16" fill="{BG}"/>'
-             f'{t(45, py + 4.5, LOGIN, 13)}</g>')
-    div = 344
-    cx = (px + div) / 2
-    b.append(f'<g{reveal(3.9)}>{t(cx, 76, "Pasindu Suraweera", 14.5, "p w", "middle")}</g>')
-    lh = 10.4
-    kcss, kbody = knot(0, -9.5 * lh + 3.5)
-    ky = 108 + 9.5 * lh - 3.5                      # knot centre in the card
-    b.append(f'<g class="kg" transform="translate({cx} {ky:.1f})">{kbody}</g>')
-    for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos, bottom left
-        b.append(f'<g{reveal(4.05 + k * .05)}>{icon(slug, px + 24 + k * 28, 330, 16, T)}</g>')
-    b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"'
-             f'{reveal(3.6, "sy", f"{div}px {(68 + py + ph - 22) / 2:.0f}px")}/>')
-    x0, xr = div + 24, px + pw - 24
-    rows = 24                                       # a slim wave
-    block = 22 + 20 * len(ABOUT) + 14 + 44 + rows * 4 + 26     # About heading to caption baseline
-    ry = 80 + max(0, (346 - 80 - block) // 2)       # centre the column against the knot and logos
-    b.append(f'<g{reveal(3.95)}>{t(x0, ry, "About", 13, "p w")}</g>')
+    b.append(f'<g{reveal(3.55, "fade")}><rect x="{BX + 14}" y="{BY - 8}" width="{len(LOGIN) * 13 * 0.6 + 14:.1f}" height="16" fill="{BG}"/>'
+             f'{t(BX + 21, BY + 4.5, LOGIN, 13, "")}</g>')
+    b.append(f'<path d="M{DIV} {BY + 22}V{BY + BH - 22}" stroke="{FRAME}" stroke-width="1.2"'
+             f'{reveal(3.6, "sy", f"{DIV}px {BY + BH / 2:.0f}px")}/>')
+    # the knot: a dot in the middle, swells to centre stage, then settles into its slot
+    kcss, kbody = knot()
+    artW, artH = ART["cols"] * ART["size"] * 0.6, ART["rows"] * ART["size"]
+    mid = BX + (DIV - BX) / 2
+    at = lambda x, y, s: f"translate({x:.1f}px,{y:.1f}px) scale({s})"
+    deep = at(cx - artW * .02, cy - artH * .02, .04)
+    centre = at(cx - artW * .9, cy - artH * .9, 1.8)
+    land = at(mid - artW / 2, BY + 40, 1)
+    fly = (f"@keyframes kg{{0%{{opacity:0;transform:{deep}}}9%{{opacity:0;transform:{deep};animation-timing-function:cubic-bezier(.16,1,.3,1)}}"
+           f"34%{{opacity:1;transform:{centre}}}64%{{opacity:1;transform:{centre};animation-timing-function:cubic-bezier(.7,0,.25,1)}}"
+           f"79%{{opacity:1;transform:{land}}}100%{{opacity:1;transform:{land}}}}}"
+           ".kg{animation:kg 5s linear both;transform-origin:0 0}")
+    b.append(f'<g class="kg" style="transform:{land}">{kbody}</g>')
+    # window chrome, faded in over the warp
+    bar = [f'<path d="M{L} 12a12 12 0 0 1 12-12h{R - L - 24}a12 12 0 0 1 12 12v{TOP - 12}H{L}z" fill="{BAR}"/>']
+    bar += [f'<circle cx="{L + 20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>' for i in range(3)]
+    bar.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
+    b.append(f'<g{reveal(2.85, "fade", dur=.3)}>{"".join(bar)}</g>')
+    # left column: name above the knot, the stack as plain logos below it
+    b.append(f'<g{reveal(3.9)}>{t(mid, BY + 30, "Pasindu Suraweera", 14.5, "p w", "middle")}</g>')
+    for k, (slug, _) in enumerate(STACK):
+        b.append(f'<g{reveal(4.0 + k * .04)}>{icon(slug, BX + 24 + k * 24, BY + BH - 30, 14, M)}</g>')
+    # right column: About, then the Timeline wave
+    RX, RR = DIV + 24, BX + BW - 24
+    y = BY + 34
+    b.append(f'<g{reveal(3.95)}>{t(RX, y, "About", 13, "p w")}</g>')
+    y += 22
     for k, line in enumerate(ABOUT):
-        b.append(f'<g{reveal(4.0 + k * .06)}>{t(x0, ry + 22 + k * 20, line, 13)}</g>')
-    dy = ry + 22 + 20 * (len(ABOUT) - 1) + 14       # the Timeline block sits under however many About lines
-    b.append(f'<path d="M{x0} {dy}H{xr}" stroke="{FRAME}" stroke-width="1"{reveal(4.12, "sx", f"{x0}px {dy}px")}/>')
+        b.append(f'<g{reveal(3.95 + (k + 1) * .055)}>{t(RX, y, line, 13, "")}</g>')
+        y += 20
+    when = 3.95 + (len(ABOUT) + 1) * .055
+    b.append(f'<path d="M{RX} {y - 6}H{RR}" stroke="{FRAME}" stroke-width="1"{reveal(when, "sx", f"{RX}px 0")}/>')
+    y += 22
     total = stats["total"]
-    b.append(f'<g{reveal(4.18)}>{t(x0, dy + 28, "Timeline", 13, "p w")}'
-             f'{t(xr, dy + 28, f"{fmt(total)} contributions", 12, "m", "end")}</g>')
-    wy = dy + 44
-    cols = (xr - x0) // 4
-    wcss, wbody = wave_group(stats["weeks"], x0, wy, cols, rows)
-    b.append(f'<g{reveal(4.26, "fade")}><rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" '
+    b.append(f'<g{reveal(when + .055)}>{t(RX, y, "Timeline", 13, "p w")}'
+             f'{t(RR, y, f"{fmt(total)} contributions", 12, "m", "end")}</g>')
+    wy, rows = y + 12, 20
+    cols = (RR - RX) // 4
+    wcss, wbody = wave_group(stats["weeks"], RX, wy, cols, rows)
+    b.append(f'<g{reveal(when + .11, "fade")}><rect x="{RX - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" '
              f'rx="3" fill="none" stroke="{LINE}"/>{wbody}</g>')
-    b.append(f'<g{reveal(4.4)}>{t(x0, wy + rows * 4 + 26, "drawn by Timeline ↗", 12, "m")}'
-             f'{t(xr, wy + rows * 4 + 26, "yes, that's me surfing on my contributions", 11, "m", "end")}</g>')
-    # prompt
-    qy = py + ph + 14
-    b.append(f'<g{reveal(4.5)}><rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>'
-             f'{t(38, qy + 24, ">", 13.5, "p")}<rect class="cr" x="56" y="{qy + 12}" width="8.1" height="16" fill="{P}"/>'
-             f'{t(68, qy + 24, PROMPT, 13.5, "m")}</g>')
-    b.append(f'<g{reveal(4.6)}>{t(38, qy + 56, "? for shortcuts", 12, "m")}</g>')
-    # the knot: a dot in the middle, swells to centre stage, then settles into its place
-    mid = f"translate({W / 2}px,{H / 2 - 6}px)"
-    fly = (f"@keyframes kg{{0%{{opacity:0;transform:translate({W / 2}px,{H / 2}px) scale(.04)}}"
-           f"9%{{opacity:0;transform:translate({W / 2}px,{H / 2}px) scale(.04);animation-timing-function:cubic-bezier(.16,1,.3,1)}}"
-           f"40%{{opacity:1;transform:{mid} scale(1.7)}}"
-           f"76%{{opacity:1;transform:{mid} scale(1.7);animation-timing-function:cubic-bezier(.7,0,.25,1)}}"
-           f"100%{{opacity:1;transform:translate({cx}px,{ky:.1f}px) scale(1)}}}}"
-           ".kg{animation:kg 4.1s linear both;transform-origin:0 0}")
+    cap = BY + BH - 18
+    b.append(f'<g{reveal(when + .165)}>{t(RX, cap, "drawn by Timeline ↗", 12, "m")}'
+             f'{t(RR, cap, "yes, that's me surfing on my contributions", 11, "m", "end")}</g>')
+    # prompt box with the cursor waiting and a suggestion
+    PY, PH = BY + BH + 14, 38
+    b.append(f'<g{reveal(4.45)}><rect x="{BX}" y="{PY}" width="{BW}" height="{PH}" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>'
+             f'{t(BX + 14, PY + 24, ">", 13.5, "p")}<rect class="cr" x="{BX + 32}" y="{PY + 12}" width="8.1" height="16" fill="{P}"/>'
+             f'{t(BX + 44, PY + 24, PROMPT, 13.5, "m")}</g>')
+    b.append(f'<g{reveal(4.6)}>{t(BX + 14, PY + PH + 18, "? for shortcuts", 12, "m")}</g>')
+    b.append("</g>")
     css = (kcss + wcss + wcss_intro + fly +
-           f"@keyframes up{{from{{opacity:0;transform:translateY(4px)}}to{{opacity:1;transform:none}}}}"
+           "@keyframes up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}"
            "@keyframes fade{from{opacity:0}to{opacity:1}}"
            "@keyframes sx{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:none}}"
            "@keyframes sy{from{opacity:0;transform:scaleY(0)}to{opacity:1;transform:none}}"
-           f".dr{{stroke-dasharray:1;animation:dr .8s cubic-bezier(.65,0,.35,1) 3.05s both}}"
+           ".dr{stroke-dasharray:1;animation:dr .8s cubic-bezier(.65,0,.35,1) 3.05s both}"
            "@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
            "@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
            "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr,.kg,.dr,g[style],path[style]{animation:none!important}"
@@ -542,11 +551,11 @@ def cycle(slides, key, secs=4.0):
 
 
 def stat_cards(stats):
-    W, H, gap = 880, 168, 10
-    cw = (W - 3 * gap) / 4
+    W, H, gap, L = 846, 168, 10, 5          # same canvas as the hero, edges lined up with its window
+    cw = (W - 2 * L - 3 * gap) / 4
     inner = cw - 32
     b, css = [], []
-    xs = [i * (cw + gap) for i in range(4)]
+    xs = [L + i * (cw + gap) for i in range(4)]
 
     # 1. contributions
     x = xs[0]
@@ -567,7 +576,7 @@ def stat_cards(stats):
     for i, (name, pct) in enumerate(langs):
         nm = name.upper()
         on = round(24 * pct / 100)
-        bar = "".join(f'<rect x="{x + 16 + j * 7.4:.1f}" y="140" width="5.4" height="8" rx="1" '
+        bar = "".join(f'<rect x="{x + 16 + j * 7.0:.1f}" y="140" width="5" height="8" rx="1" '
                       f'fill="{ACCENT if j < on else DIM}"/>' for j in range(24))
         pct_s = "" if name == "—" else f"{pct:.1f}%"
         slides.append(t(x + cw - 16, 30, f"{i + 1}/{len(langs)}", 13, "d m", "end")
@@ -610,7 +619,7 @@ def stat_cards(stats):
     top = max(weeks) or 1
     for j, v in enumerate(weeks):
         hh = 3 + round(26 * v / top)
-        b.append(f'<rect x="{x + 16 + j * 7.4:.1f}" y="{150 - hh}" width="5" height="{hh}" rx="1" '
+        b.append(f'<rect x="{x + 16 + j * 7.0:.1f}" y="{150 - hh}" width="4.6" height="{hh}" rx="1" '
                  f'fill="{ACCENT if j >= len(weeks) - 4 else FRAME}"/>')
 
     lang_txt = ", ".join(f"{n} {p:.0f}%" for n, p in stats["langs"]) or "unknown"
