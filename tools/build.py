@@ -428,6 +428,7 @@ def hero(stats):
     b.append(f'<rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" rx="3" fill="none" stroke="{LINE}"/>')
     b.append(wbody)
     b.append(t(x0, wy + rows * 4 + 26, "drawn by Timeline ↗", 12, "m"))
+    b.append(t(xr, wy + rows * 4 + 26, "yes, that's me surfing on my contributions", 11, "m", "end"))
     # prompt
     qy = py + ph + 14
     b.append(f'<rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>')
