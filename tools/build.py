@@ -393,51 +393,106 @@ def knot(cx, top, n=75, step=0.064, size=9.8, lh=10.4):
 
 
 # ---------- hero card ----------
+# ---------- the load-in: a warp of ASCII streaks, the knot flies in, the card draws itself ----------
+EASE = "cubic-bezier(.2,.8,.2,1)"
+
+
+def warp(cx, cy, n=84, seed=7):
+    """ASCII characters streaking out from the centre, like jumping to light speed."""
+    rnd = np.random.default_rng(seed)
+    css, body = [], []
+    for i in range(n):
+        ang = rnd.uniform(0, 2 * math.pi)
+        deg = math.degrees(ang)
+        dist = rnd.uniform(470, 640)
+        ex, ey = cx + dist * math.cos(ang), cy + dist * math.sin(ang)
+        ch = rnd.choice(list("--------*+.."))
+        streak = ch == "-"
+        end = "scale(5,1.1)" if streak else "scale(2.4)"
+        dur, delay = rnd.uniform(.6, .9), rnd.uniform(.15, .75)
+        reps = max(1, int((2.9 - delay) // dur))
+        css.append(f"@keyframes w{i}{{0%{{opacity:0;transform:translate({cx}px,{cy}px) rotate({deg:.0f}deg) scale(.3)}}"
+                   f"30%{{opacity:1}}100%{{opacity:0;transform:translate({ex:.0f}px,{ey:.0f}px) rotate({deg:.0f}deg) {end}}}}}"
+                   f".w{i}{{animation:w{i} {dur:.2f}s cubic-bezier(.6,0,1,.5) {delay:.2f}s {reps} both}}")
+        fill = P if i % 4 == 0 else T
+        body.append(f'<text class="w{i}" font-size="14" text-anchor="middle" fill="{fill}">{esc(ch)}</text>')
+    css.append("@keyframes wo{0%,90%{opacity:1}100%{opacity:0}}.warp{animation:wo 3.2s linear both}")
+    return "".join(css), f'<g class="warp">{"".join(body)}</g>'
+
+
+def reveal(start, kind="up", origin=None):
+    """Style for an element that fades into place `start` seconds after load."""
+    o = f"transform-origin:{origin};" if origin else ""
+    return f' style="{o}animation:{kind} .45s {EASE} {start:.2f}s both"'
+
+
 def hero(stats):
     W, H = 880, 446
-    b = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="12" fill="{BG}"/>',
-         f'<path d="M0 12a12 12 0 0 1 12-12h{W - 24}a12 12 0 0 1 12 12v18H0z" fill="{BAR}"/>']
+    b = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="12" fill="{BG}"/>']
+    wcss_intro, wbody_intro = warp(W / 2, H / 2)
+    b.append(wbody_intro)
+    bar = [f'<path d="M0 12a12 12 0 0 1 12-12h{W - 24}a12 12 0 0 1 12 12v18H0z" fill="{BAR}"/>']
     for i in range(3):
-        b.append(f'<circle cx="{20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>')
-    b.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
-    # the panel
+        bar.append(f'<circle cx="{20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>')
+    bar.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
+    b.append(f'<g{reveal(2.85, "fade")}>{"".join(bar)}</g>')
+    # the panel draws its own border, then everything fades up in reading order
     px, py, pw, ph = 24, 46, W - 48, 318
-    b.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="8" fill="none" stroke="{FRAME}" stroke-width="1.2"/>')
-    b.append(f'<rect x="38" y="{py - 8}" width="{len(LOGIN) * 7.8 + 14:.0f}" height="16" fill="{BG}"/>')
-    b.append(t(45, py + 4.5, LOGIN, 13))
+    b.append(f'<rect class="dr" x="{px}" y="{py}" width="{pw}" height="{ph}" rx="8" fill="none" stroke="{FRAME}" '
+             f'stroke-width="1.2" pathLength="1"/>')
+    b.append(f'<g{reveal(3.55)}><rect x="38" y="{py - 8}" width="{len(LOGIN) * 7.8 + 14:.0f}" height="16" fill="{BG}"/>'
+             f'{t(45, py + 4.5, LOGIN, 13)}</g>')
     div = 344
     cx = (px + div) / 2
-    b.append(t(cx, 76, "Pasindu Suraweera", 14.5, "p w", "middle"))
-    kcss, kbody = knot(cx, 108)
-    b.append(kbody)
+    b.append(f'<g{reveal(3.9)}>{t(cx, 76, "Pasindu Suraweera", 14.5, "p w", "middle")}</g>')
+    lh = 10.4
+    kcss, kbody = knot(0, -9.5 * lh + 3.5)
+    ky = 108 + 9.5 * lh - 3.5                      # knot centre in the card
+    b.append(f'<g class="kg" transform="translate({cx} {ky:.1f})">{kbody}</g>')
     for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos, bottom left
-        b.append(icon(slug, px + 24 + k * 28, 330, 16, T))
-    b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"/>')
+        b.append(f'<g{reveal(4.05 + k * .05)}>{icon(slug, px + 24 + k * 28, 330, 16, T)}</g>')
+    b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"'
+             f'{reveal(3.6, "sy", f"{div}px {(68 + py + ph - 22) / 2:.0f}px")}/>')
     x0, xr = div + 24, px + pw - 24
-    b.append(t(x0, 80, "About", 13, "p w"))
+    b.append(f'<g{reveal(3.95)}>{t(x0, 80, "About", 13, "p w")}</g>')
     for k, line in enumerate(ABOUT):
-        b.append(t(x0, 102 + k * 20, line, 13))
+        b.append(f'<g{reveal(4.0 + k * .06)}>{t(x0, 102 + k * 20, line, 13)}</g>')
     dy = 102 + 20 * (len(ABOUT) - 1) + 14          # the Timeline block sits under however many About lines
-    b.append(f'<path d="M{x0} {dy}H{xr}" stroke="{FRAME}" stroke-width="1"/>')
-    b.append(t(x0, dy + 28, "Timeline", 13, "p w"))
+    b.append(f'<path d="M{x0} {dy}H{xr}" stroke="{FRAME}" stroke-width="1"{reveal(4.12, "sx", f"{x0}px {dy}px")}/>')
     total = stats["total"]
-    b.append(t(xr, dy + 28, f"{fmt(total)} contributions", 12, "m", "end"))
+    b.append(f'<g{reveal(4.18)}>{t(x0, dy + 28, "Timeline", 13, "p w")}'
+             f'{t(xr, dy + 28, f"{fmt(total)} contributions", 12, "m", "end")}</g>')
     wy = dy + 44
     cols, rows = (xr - x0) // 4, max(20, (py + ph - 46 - wy) // 4)
     wcss, wbody = wave_group(stats["weeks"], x0, wy, cols, rows)
-    b.append(f'<rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" rx="3" fill="none" stroke="{LINE}"/>')
-    b.append(wbody)
-    b.append(t(x0, wy + rows * 4 + 26, "drawn by Timeline ↗", 12, "m"))
-    b.append(t(xr, wy + rows * 4 + 26, "yes, that's me surfing on my contributions", 11, "m", "end"))
+    b.append(f'<g{reveal(4.26, "fade")}><rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" '
+             f'rx="3" fill="none" stroke="{LINE}"/>{wbody}</g>')
+    b.append(f'<g{reveal(4.4)}>{t(x0, wy + rows * 4 + 26, "drawn by Timeline ↗", 12, "m")}'
+             f'{t(xr, wy + rows * 4 + 26, "yes, that's me surfing on my contributions", 11, "m", "end")}</g>')
     # prompt
     qy = py + ph + 14
-    b.append(f'<rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>')
-    b.append(t(38, qy + 24, ">", 13.5, "p"))
-    b.append(f'<rect class="cr" x="56" y="{qy + 12}" width="8.1" height="16" fill="{P}"/>')
-    b.append(t(68, qy + 24, PROMPT, 13.5, "m"))
-    b.append(t(38, qy + 56, "? for shortcuts", 12, "m"))
-    css = kcss + wcss + ("@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
-                         "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr{animation:none}}")
+    b.append(f'<g{reveal(4.5)}><rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>'
+             f'{t(38, qy + 24, ">", 13.5, "p")}<rect class="cr" x="56" y="{qy + 12}" width="8.1" height="16" fill="{P}"/>'
+             f'{t(68, qy + 24, PROMPT, 13.5, "m")}</g>')
+    b.append(f'<g{reveal(4.6)}>{t(38, qy + 56, "? for shortcuts", 12, "m")}</g>')
+    # the knot: a dot in the middle, swells to centre stage, then settles into its place
+    mid = f"translate({W / 2}px,{H / 2 - 6}px)"
+    fly = (f"@keyframes kg{{0%{{opacity:0;transform:translate({W / 2}px,{H / 2}px) scale(.04)}}"
+           f"9%{{opacity:0;transform:translate({W / 2}px,{H / 2}px) scale(.04);animation-timing-function:cubic-bezier(.16,1,.3,1)}}"
+           f"40%{{opacity:1;transform:{mid} scale(1.7)}}"
+           f"76%{{opacity:1;transform:{mid} scale(1.7);animation-timing-function:cubic-bezier(.7,0,.25,1)}}"
+           f"100%{{opacity:1;transform:translate({cx}px,{ky:.1f}px) scale(1)}}}}"
+           ".kg{animation:kg 4.1s linear both;transform-origin:0 0}")
+    css = (kcss + wcss + wcss_intro + fly +
+           f"@keyframes up{{from{{opacity:0;transform:translateY(4px)}}to{{opacity:1;transform:none}}}}"
+           "@keyframes fade{from{opacity:0}to{opacity:1}}"
+           "@keyframes sx{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:none}}"
+           "@keyframes sy{from{opacity:0;transform:scaleY(0)}to{opacity:1;transform:none}}"
+           f".dr{{stroke-dasharray:1;animation:dr .8s cubic-bezier(.65,0,.35,1) 3.05s both}}"
+           "@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
+           "@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
+           "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr,.kg,.dr,g[style],path[style]{animation:none!important}"
+           ".warp{display:none}}")
     title = (f"Pasindu Suraweera. A terminal-style card with a spinning ASCII knot. "
              f"About: {' '.join(ABOUT)} Stack: {', '.join(n for _, n in STACK)}. Timeline: {fmt(total)} contributions in the last year, "
              "drawn as a pixel wave with a surfer.")
