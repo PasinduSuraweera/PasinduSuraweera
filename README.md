@@ -1,4 +1,4 @@
-<a href="https://timeline-readme.vercel.app"><img src="assets/hero.svg" width="100%" alt="Pasindu Suraweera, Kandy, Sri Lanka. Data engineer who builds lakehouses and pipelines and ships open-source tools for LLMs and Flask. Stack: Python, Databricks, Apache Spark, Apache Airflow, Apache Kafka, Next.js. The contribution year is drawn as a pixel wave by Timeline."></a>
+<a href="https://timeline-readme.vercel.app"><img src="assets/hero.svg" width="100%" alt="Pasindu Suraweera. Data engineer who builds lakehouses and pipelines and ships open-source tools for LLMs and Flask. Stack: Python, Databricks, Apache Spark, Apache Airflow, Apache Kafka, Next.js. The contribution year is drawn as a pixel wave by Timeline."></a>
 
 <img src="assets/stats.svg" width="100%" alt="GitHub activity: contributions in the last year, top languages, merged pull requests to other projects, and the current streak.">
 

@@ -17,14 +17,13 @@ ICONS = os.environ.get("SIMPLE_ICONS", f"{MODULES}/simple-icons/icons")
 LOGIN = "PasinduSuraweera"
 
 # ---------- palette (swap ACCENT to recolour everything) ----------
-BG, BAR, LINE, FRAME = "#02070A", "#071017", "#16232D", "#22303B"
-P, T, M = "#E6EDF2", "#8B98A4", "#52606B"
-ACCENT, ACCENT_BG, DIM = "#FF6A3D", "#2A130C", "#1A2630"
+BG, BAR, LINE, FRAME, EDGE = "#0c0c0c", "#161616", "#262626", "#3a3a3a", "#575757"
+P, T, M = "#ededed", "#a1a1a1", "#6b6b6b"
+ACCENT, ACCENT_BG, DIM = "#FF6A3D", "#2A130C", "#262626"
 
 # ---------- what the cards say ----------
 ABOUT = ["Data engineer. Builds lakehouses and pipelines.",
          "Ships open-source tools for LLMs and Flask."]
-LOCATION = "Kandy, Sri Lanka"
 PROMPT = 'Try "pip install altr-oss"'
 STACK = [("python", "Python"), ("databricks", "Databricks"), ("apachespark", "Apache Spark"),
          ("apacheairflow", "Apache Airflow"), ("apachekafka", "Apache Kafka"), ("nextdotjs", "Next.js")]
@@ -47,20 +46,21 @@ def font_b64(path, text=CHARS):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-GM400 = font_b64(f"{FONTS}/geist-mono/GeistMono-Regular.woff2")
 GM500 = font_b64(f"{FONTS}/geist-mono/GeistMono-Medium.woff2")
+GM700 = font_b64(f"{FONTS}/geist-mono/GeistMono-Bold.woff2")
 DOTO800 = font_b64(DOTO, "".join(chr(c) for c in range(32, 127)) + "·")
 
 
 def style(doto=False, medium=True):
-    s = f"@font-face{{font-family:GM;font-weight:400;src:url(data:font/woff2;base64,{GM400}) format('woff2')}}"
+    s = f"@font-face{{font-family:GM;font-weight:500;src:url(data:font/woff2;base64,{GM500}) format('woff2')}}"
     if medium:
-        s += f"@font-face{{font-family:GM;font-weight:500;src:url(data:font/woff2;base64,{GM500}) format('woff2')}}"
+        s += f"@font-face{{font-family:GM;font-weight:700;src:url(data:font/woff2;base64,{GM700}) format('woff2')}}"
     if doto:
         s += f"@font-face{{font-family:DT;font-weight:800;src:url(data:font/woff2;base64,{DOTO800}) format('woff2')}}"
     return (f"<style>{s}"
-            f"text{{font-family:GM,'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:{T};white-space:pre}}"
-            f".p{{fill:{P}}}.m{{fill:{M}}}.a{{fill:{ACCENT}}}.w{{font-weight:500}}"
+            f"text{{font-family:GM,'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500;fill:{T};white-space:pre}}"
+            f".p{{fill:{P}}}.m{{fill:{M}}}.a{{fill:{ACCENT}}}.w{{font-weight:700}}"
+            ".kd{fill:#4d4d4d}.km{fill:#9b9b9b}.kh{fill:#f4f4f4}"
             ".d{font-family:DT,'Doto',GM,monospace;font-weight:800;letter-spacing:.5px}"
             "image{image-rendering:pixelated}</style>")
 
@@ -82,7 +82,7 @@ def vline(x, y1, y2, c=LINE):
     return f'<line x1="{x+.5}" y1="{y1}" x2="{x+.5}" y2="{y2}" stroke="{c}"/>'
 
 
-def card(x, y, w, h, r=10, fill=BG, stroke=FRAME):
+def card(x, y, w, h, r=10, fill=BG, stroke="#2a2a2a"):
     return f'<rect x="{x+.5}" y="{y+.5}" width="{w-1}" height="{h-1}" rx="{r}" fill="{fill}" stroke="{stroke}"/>'
 
 
@@ -354,16 +354,37 @@ def knot_frame(i, n, W=40, H=20):
     return ["".join(r) for r in out]
 
 
-def knot(cx, top, n=72, step=0.1, size=10.5, lh=11):
+def shade(line):
+    """Group a knot line into runs of dark, mid and bright characters."""
+    ramp = ".,-~:;=!*#$@"
+
+    def cls(ch):
+        if ch == " ":
+            return None
+        i = ramp.index(ch)
+        return "kd" if i <= 3 else ("km" if i <= 8 else "kh")
+    out, run, cur = [], "", "start"
+    for ch in line:
+        c = cls(ch) or cur
+        if c != cur and run:
+            out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None) else esc(run))
+            run = ""
+        cur = c
+        run += ch
+    if run:
+        out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None) else esc(run))
+    return "".join(out)
+
+
+def knot(cx, top, n=60, step=0.12, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
     for i in range(n):
         lines = knot_frame(i, n)
-        txt = "".join(
-            f'<tspan x="{x0:.1f}" y="{top + k * lh}">{esc(l.rstrip())}</tspan>'
-            for k, l in enumerate(lines) if l.strip())
-        frames.append(f'<text class="kn p" font-size="{size}" xml:space="preserve" '
+        txt = "".join(f'<tspan x="{x0:.1f}" y="{top + k * lh}">{shade(l.rstrip())}</tspan>'
+                      for k, l in enumerate(lines) if l.strip())
+        frames.append(f'<text class="kn" font-size="{size}" xml:space="preserve" '
                       f'style="animation-delay:{i * step - n * step:.1f}s">{txt}</text>')
     dur = n * step
     css = (f"@keyframes kn{{0%{{opacity:1}}{100 / n:.4f}%{{opacity:0}}100%{{opacity:0}}}}"
@@ -373,47 +394,48 @@ def knot(cx, top, n=72, step=0.1, size=10.5, lh=11):
 
 # ---------- hero card ----------
 def hero(stats):
-    W, H = 880, 468
-    b = [card(0, 0, W, H, 12)]
-    b.append(hline(1, W - 1, 34, "#0E1820"))
+    W, H = 880, 446
+    b = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="12" fill="{BG}"/>',
+         f'<path d="M0 12a12 12 0 0 1 12-12h{W - 24}a12 12 0 0 1 12 12v18H0z" fill="{BAR}"/>']
     for i in range(3):
-        b.append(f'<circle cx="{20 + i * 18}" cy="17" r="5.5" fill="#26313A"/>')
-    b.append(t(W / 2, 22, f"~/{LOGIN}", 12, "m", "middle"))
+        b.append(f'<circle cx="{20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>')
+    b.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
     # the panel
-    b.append(card(18, 52, W - 36, 326, 10, BG, "#2A3843"))
-    label = LOGIN
-    b.append(f'<rect x="30" y="44" width="{len(label) * 7.2 + 14:.0f}" height="16" fill="{BG}"/>')
-    b.append(t(37, 56, label, 12, "p"))
-    cx = 159
-    b.append(t(cx, 88, "Pasindu Suraweera", 15, "p w", "middle"))
-    b.append(t(cx, 107, LOCATION, 11, "m", "middle"))
-    kcss, kbody = knot(cx, 128)
+    px, py, pw, ph = 24, 46, W - 48, 318
+    b.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="8" fill="none" stroke="{FRAME}" stroke-width="1.2"/>')
+    b.append(f'<rect x="38" y="{py - 8}" width="{len(LOGIN) * 7.8 + 14:.0f}" height="16" fill="{BG}"/>')
+    b.append(t(45, py + 4.5, LOGIN, 13))
+    div = 344
+    cx = (px + div) / 2
+    b.append(t(cx, 76, "Pasindu Suraweera", 14.5, "p w", "middle"))
+    kcss, kbody = knot(cx, 108)
     b.append(kbody)
     for k, (slug, _) in enumerate(STACK):     # the stack, as plain logos, bottom left
-        b.append(icon(slug, 40 + k * 26, 344, 15, "#C5CFD8"))
-    b.append(vline(304, 74, 358, "#22303B"))
-    x0 = 326
-    b.append(t(x0, 92, "About", 13, "p w"))
+        b.append(icon(slug, px + 24 + k * 28, 330, 16, T))
+    b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"/>')
+    x0, xr = div + 24, px + pw - 24
+    b.append(t(x0, 80, "About", 13, "p w"))
     for k, line in enumerate(ABOUT):
-        b.append(t(x0, 118 + k * 21, line, 12.5, "p", extra=f' style="fill:#C5CFD8"'))
-    b.append(hline(x0, W - 38, 160, "#22303B"))
-    b.append(t(x0, 188, "Timeline", 13, "p w"))
+        b.append(t(x0, 102 + k * 20, line, 13))
+    b.append(f'<path d="M{x0} 136H{xr}" stroke="{FRAME}" stroke-width="1"/>')
+    b.append(t(x0, 164, "Timeline", 13, "p w"))
     total = stats["total"]
-    b.append(t(W - 38, 188, f"{fmt(total)} contributions in the last year", 11, "m", "end"))
-    cols, rows = 128, 30
-    b.append(card(x0 - 1, 200, cols * 4 + 2, rows * 4 + 2, 6, "#010406", "#0E1820"))
-    wcss, wbody = wave_group(stats["weeks"], x0, 201, cols, rows)
+    b.append(t(xr, 164, f"{fmt(total)} contributions", 12, "m", "end"))
+    cols, rows = (xr - x0) // 4, 32
+    wcss, wbody = wave_group(stats["weeks"], x0, 180, cols, rows)
+    b.append(f'<rect x="{x0 - .5}" y="179.5" width="{cols * 4 + 1}" height="{rows * 4 + 1}" rx="3" fill="none" stroke="{LINE}"/>')
     b.append(wbody)
-    b.append(t(x0, 356, "drawn by Timeline ↗", 11, "m"))
+    b.append(t(x0, 340, "drawn by Timeline ↗", 12, "m"))
     # prompt
-    b.append(card(18, 392, W - 36, 40, 10, BG, "#2A3843"))
-    b.append(t(34, 417, ">", 13, "p"))
-    b.append(f'<rect class="cr" x="50" y="404" width="8" height="16" fill="{P}"/>')
-    b.append(t(66, 417, PROMPT, 13, "m"))
-    b.append(t(24, 454, "? for shortcuts", 11, "m"))
-    css = kcss + wcss + ("@keyframes cr{0%,49%{opacity:1}50%,100%{opacity:0}}.cr{animation:cr 1.1s steps(1,end) infinite}"
+    qy = py + ph + 14
+    b.append(f'<rect x="{px}" y="{qy}" width="{pw}" height="38" rx="6" fill="none" stroke="{EDGE}" stroke-width="1.2"/>')
+    b.append(t(38, qy + 24, ">", 13.5, "p"))
+    b.append(f'<rect class="cr" x="56" y="{qy + 12}" width="8.1" height="16" fill="{P}"/>')
+    b.append(t(68, qy + 24, PROMPT, 13.5, "m"))
+    b.append(t(38, qy + 56, "? for shortcuts", 12, "m"))
+    css = kcss + wcss + ("@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
                          "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr{animation:none}}")
-    title = (f"Pasindu Suraweera, {LOCATION}. A terminal-style card with a spinning ASCII knot. "
+    title = (f"Pasindu Suraweera. A terminal-style card with a spinning ASCII knot. "
              f"About: {' '.join(ABOUT)} Stack: {', '.join(n for _, n in STACK)}. Timeline: {fmt(total)} contributions in the last year, "
              "drawn as a pixel wave with a surfer.")
     return svg(W, H, title, "".join(b), css)
@@ -477,7 +499,7 @@ def stat_cards(stats):
         pct_s = "" if name == "—" else f"{pct:.1f}%"
         slides.append(t(x + cw - 16, 30, f"{i + 1}/{len(langs)}", 13, "d m", "end")
                       + t(x + 16, 84, nm, fit(nm, inner, 26), "d p")
-                      + t(x + 16, 118, pct_s, 22, "d", extra=f' style="fill:#C5CFD8"') + bar)
+                      + t(x + 16, 118, pct_s, 22, "d", extra=f' style="fill:#c8c8c8"') + bar)
     c, body = cycle(slides, "cl")
     css.append(c)
     b.append(t(x + 16, 30, "LANGUAGES", 13, "d", extra=f' style="fill:{T}"'))
@@ -516,7 +538,7 @@ def stat_cards(stats):
     for j, v in enumerate(weeks):
         hh = 3 + round(26 * v / top)
         b.append(f'<rect x="{x + 16 + j * 7.4:.1f}" y="{150 - hh}" width="5" height="{hh}" rx="1" '
-                 f'fill="{ACCENT if j >= len(weeks) - 4 else "#2B3843"}"/>')
+                 f'fill="{ACCENT if j >= len(weeks) - 4 else FRAME}"/>')
 
     lang_txt = ", ".join(f"{n} {p:.0f}%" for n, p in stats["langs"]) or "unknown"
     note_txt = ", ".join(r["name"] for r in notable) or "none yet"
@@ -536,7 +558,7 @@ def icon(slug, x, y, size, color=T):
     return f'<path transform="translate({x} {y}) scale({s:g})" fill="{color}" d="{icon_path(slug)}"/>'
 
 
-GLOBE = (f'<g transform="translate(11 11)" fill="none" stroke="#C5CFD8" stroke-width="1.3"><circle cx="7" cy="7" r="6.3"/>'
+GLOBE = (f'<g transform="translate(11 11)" fill="none" stroke="#c8c8c8" stroke-width="1.3"><circle cx="7" cy="7" r="6.3"/>'
          f'<ellipse cx="7" cy="7" rx="2.7" ry="6.3"/><line x1=".7" y1="7" x2="13.3" y2="7"/></g>')
 
 
@@ -557,6 +579,6 @@ if __name__ == "__main__":
     write("stats.svg", stat_cards(st))
     write("link-site.svg", chip("pasindusuraweera.com", GLOBE))
     write("link-linkedin.svg", chip("pasindu-suraweera-03s",
-                                    t(18, 23, "in", 14, "w", "middle", ' style="fill:#C5CFD8;font-weight:600"')))
-    write("link-x.svg", chip("@pasindu__s", icon("x", 11, 11, 14, "#C5CFD8")))
-    write("link-instagram.svg", chip("pasindu__suraweera", icon("instagram", 10, 10, 16, "#C5CFD8")))
+                                    t(18, 23, "in", 14, "w", "middle", ' style="fill:#c8c8c8;font-weight:600"')))
+    write("link-x.svg", chip("@pasindu__s", icon("x", 11, 11, 14, "#c8c8c8")))
+    write("link-instagram.svg", chip("pasindu__suraweera", icon("instagram", 10, 10, 16, "#c8c8c8")))
