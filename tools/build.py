@@ -376,7 +376,7 @@ def shade(line):
     return "".join(out)
 
 
-def knot(cx, top, n=60, step=0.12, size=9.8, lh=10.4):
+def knot(cx, top, n=75, step=0.064, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
@@ -385,10 +385,10 @@ def knot(cx, top, n=60, step=0.12, size=9.8, lh=10.4):
         txt = "".join(f'<tspan x="{x0:.1f}" y="{top + k * lh}">{shade(l.rstrip())}</tspan>'
                       for k, l in enumerate(lines) if l.strip())
         frames.append(f'<text class="kn" font-size="{size}" xml:space="preserve" '
-                      f'style="animation-delay:{i * step - n * step:.1f}s">{txt}</text>')
+                      f'style="animation-delay:{i * step - n * step:.3f}s">{txt}</text>')
     dur = n * step
     css = (f"@keyframes kn{{0%{{opacity:1}}{100 / n:.4f}%{{opacity:0}}100%{{opacity:0}}}}"
-           f".kn{{opacity:0;animation:kn {dur:.1f}s steps(1,end) infinite}}")
+           f".kn{{opacity:0;animation:kn {dur:.3f}s steps(1,end) infinite}}")
     return css, "".join(frames)
 
 
