@@ -313,8 +313,9 @@ def knot_frame(i, n, W=40, H=20):
     chars = ".,-~:;=!*#$@"
     out = [[" "] * W for _ in range(H)]
     zb = [[-1e9] * W for _ in range(H)]
-    A = 0.5 + 2 * math.pi * i / n
-    B = 2 * math.pi * i / n
+    th = 2 * math.pi * i / n
+    A = 0.55 + 0.25 * math.sin(th)      # a gentle tilt that rocks back and forth
+    B = th                              # one full turn per loop
     cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
 
     def P_(u):
@@ -376,7 +377,7 @@ def shade(line):
     return "".join(out)
 
 
-def knot(cx, top, n=75, step=0.064, size=9.8, lh=10.4):
+def knot(cx, top, n=75, step=1 / 15, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
