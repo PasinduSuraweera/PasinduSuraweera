@@ -315,9 +315,12 @@ def knot_frame(i, n, W=40, H=20):
     out = [[" "] * W for _ in range(H)]
     zb = [[-1e9] * W for _ in range(H)]
     th = 2 * math.pi * i / n
-    A = 0.5 + th                        # tumbles on two axes, one full turn of each per loop
-    B = th
+    # a slow wander: overlapping swings on three axes that ease, drift and turn back, and loop seamlessly
+    A = 0.5 + 0.9 * math.sin(th) + 0.35 * math.sin(2 * th + 1.3)
+    B = 1.1 * math.sin(th + 0.6) + 0.45 * math.sin(3 * th + 2.0)
+    C = 0.35 * math.sin(2 * th + 0.4)
     cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
+    cC, sC = math.cos(C), math.sin(C)
 
     def P_(u):
         r = math.cos(3 * u) + 2.4
@@ -332,7 +335,8 @@ def knot_frame(i, n, W=40, H=20):
 
     def rot(v):
         x, y, z = v[0], v[1] * cA - v[2] * sA, v[1] * sA + v[2] * cA
-        return (x * cB - z * sB, y, x * sB + z * cB)
+        x, z = x * cB - z * sB, x * sB + z * cB
+        return (x * cC - y * sC, x * sC + y * cC, z)
     L = nrm((-0.4, 0.7, -1))
     for a in range(700):
         u = a / 700 * 2 * math.pi
@@ -378,7 +382,7 @@ def shade(line):
     return "".join(out)
 
 
-def knot(cx, top, n=96, step=1 / 12, size=9.8, lh=10.4):
+def knot(cx, top, n=120, step=1 / 12, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
