@@ -298,7 +298,7 @@ def wave_group(weeks, x, y, cols, rows, dur=33):
         i = j
     frames.append(f"100%{{transform:translateY({y_of(cores[contact])}px)}}")
     css = (f"@keyframes tape{{from{{transform:translateX(0)}}to{{transform:translateX(-{w}px)}}}}"
-           f".tape{{animation:tape {dur}s steps({cols},end) infinite}}"
+           f".tape{{animation:tape {dur}s steps({w},end) infinite}}"
            "@keyframes gleam{0%{opacity:0}3%{opacity:1}16%{opacity:1}30%{opacity:0}100%{opacity:0}}"
            ".gl{opacity:0;animation:gleam 5.5s linear infinite}"
            f"@keyframes bob{{{''.join(frames)}}}.rd{{animation:bob {dur}s steps(1,end) infinite}}")
@@ -316,9 +316,9 @@ def knot_frame(i, n, W=40, H=20):
     zb = [[-1e9] * W for _ in range(H)]
     th = 2 * math.pi * i / n
     # a slow wander: overlapping swings on three axes that ease, drift and turn back, and loop seamlessly
-    A = 0.5 + 0.9 * math.sin(th) + 0.35 * math.sin(2 * th + 1.3)
-    B = 1.1 * math.sin(th + 0.6) + 0.45 * math.sin(3 * th + 2.0)
-    C = 0.35 * math.sin(2 * th + 0.4)
+    A = 0.5 + 0.45 * math.sin(th) + 0.15 * math.sin(2 * th + 1.3)
+    B = 0.6 * math.sin(th + 0.6) + 0.1 * math.sin(3 * th + 2.0)
+    C = 0.15 * math.sin(2 * th + 0.4)
     cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
     cC, sC = math.cos(C), math.sin(C)
 
@@ -382,7 +382,7 @@ def shade(line):
     return "".join(out)
 
 
-def knot(cx, top, n=120, step=1 / 12, size=9.8, lh=10.4):
+def knot(cx, top, n=120, step=0.1, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
