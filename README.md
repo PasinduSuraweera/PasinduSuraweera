@@ -1,4 +1,4 @@
-<a href="https://timeline-readme.vercel.app"><img src="assets/hero.svg" width="100%" alt="Pasindu Suraweera. Data person and perpetual builder working in analytics and engineering. The rest of my time goes to open source and applied AI. Stack: Python, Databricks, Apache Spark, Apache Airflow, Apache Kafka, Next.js. The contribution year is drawn as a pixel wave by Timeline."></a>
+<a href="https://timeline-readme.vercel.app"><img src="assets/hero.svg" width="100%" alt="Pasindu Suraweera. Data engineering student and builder. Contributes to open source, works on AI. Stack: Python, Databricks, Apache Spark, Apache Airflow, Apache Kafka, Next.js. The contribution year is drawn as a pixel wave by Timeline."></a>
 
 <img src="assets/stats.svg" width="100%" alt="GitHub activity: contributions in the last year, top languages, merged pull requests to other projects, and the current streak.">
 
