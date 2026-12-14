@@ -315,10 +315,11 @@ def knot_frame(i, n, W=40, H=20):
     out = [[" "] * W for _ in range(H)]
     zb = [[-1e9] * W for _ in range(H)]
     th = 2 * math.pi * i / n
-    # a slow wander: overlapping swings on three axes that ease, drift and turn back, and loop seamlessly
-    A = 0.5 + 0.45 * math.sin(th) + 0.15 * math.sin(2 * th + 1.3)
-    B = 0.6 * math.sin(th + 0.6) + 0.1 * math.sin(3 * th + 2.0)
-    C = 0.15 * math.sin(2 * th + 0.4)
+    # a slow wander: overlapping swings on three axes that ease, drift and turn back.
+    # Cosines only, so frame i matches frame n - i and the second half of the loop reuses the first.
+    A = 0.5 + 0.4 * math.cos(th) + 0.15 * math.cos(3 * th)
+    B = 0.4 * math.cos(2 * th) - 0.1 * math.cos(th)
+    C = 0.15 * math.cos(3 * th)
     cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
     cC, sC = math.cos(C), math.sin(C)
 
@@ -369,32 +370,37 @@ def shade(line):
             return None
         i = ramp.index(ch)
         return "kd" if i <= 3 else ("km" if i <= 8 else "kh")
+    # dark is the text's own fill, so dark runs need no tspan of their own
     out, run, cur = [], "", "start"
     for ch in line:
         c = cls(ch) or cur
         if c != cur and run:
-            out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None) else esc(run))
+            out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None, "kd") else esc(run))
             run = ""
         cur = c
         run += ch
     if run:
-        out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None) else esc(run))
+        out.append(f'<tspan class="{cur}">{esc(run)}</tspan>' if cur not in ("start", None, "kd") else esc(run))
     return "".join(out)
 
 
 def knot(cx, top, n=120, step=0.1, size=9.8, lh=10.4):
+    """The tumbling knot as a flipbook. The wander is mirrored, so only n/2 + 1 drawings are
+    needed: each shows at step i on the way out and again at step n - i on the way back."""
     W = 40
     x0 = cx - W * size * 0.6 / 2
-    frames = []
-    for i in range(n):
+    pct = lambda k: f"{100 * k / n:.4f}%"
+    frames, keys = [], []
+    for i in range(n // 2 + 1):
         lines = knot_frame(i, n)
         txt = "".join(f'<tspan x="{x0:.1f}" y="{top + k * lh}">{shade(l.rstrip())}</tspan>'
                       for k, l in enumerate(lines) if l.strip())
-        frames.append(f'<text class="kn" font-size="{size}" xml:space="preserve" '
-                      f'style="animation-delay:{i * step - n * step:.3f}s">{txt}</text>')
-    dur = n * step
-    css = (f"@keyframes kn{{0%{{opacity:1}}{100 / n:.4f}%{{opacity:0}}100%{{opacity:0}}}}"
-           f".kn{{opacity:0;animation:kn {dur:.3f}s steps(1,end) infinite}}")
+        shows = sorted({i, (n - i) % n})
+        kf = "".join(f"{pct(k)}{{opacity:1}}{pct(k + 1)}{{opacity:0}}" for k in shows)
+        keys.append(f"@keyframes k{i}{{0%{{opacity:0}}{kf}100%{{opacity:0}}}}")
+        frames.append(f'<text class="kn kd" font-size="{size}" xml:space="preserve" '
+                      f'style="animation-name:k{i}">{txt}</text>')
+    css = "".join(keys) + f".kn{{opacity:0;animation:k0 {n * step:.3f}s steps(1,end) infinite}}"
     return css, "".join(frames)
 
 
