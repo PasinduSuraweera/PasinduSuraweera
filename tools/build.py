@@ -233,7 +233,7 @@ def band_png(weeks, cols, rows, cell=4):
     print("wave:", "contribution weeks" if wave is not None else "sine fallback")
     if wave is None:
         wave = sine_wave(cols)
-    line_row = (rows - 10) - wave * (rows - 18)
+    line_row = (rows - 5) - wave * (rows - 12)     # crest near the top, trough near the bottom
     bg, acc, hot = hex2rgb(BG), hex2rgb(ACCENT), hex2rgb("#FF9A58")
     inten = np.zeros((rows, cols))
     cores = np.empty(cols, np.int16)
@@ -252,12 +252,13 @@ def band_png(weeks, cols, rows, cell=4):
             else:
                 v = 0.0
             inten[r, c] = v
-    inten = np.maximum(inten, 0.07)
     img = np.zeros((rows * cell, cols * cell * 2, 3), np.uint8)
     img[:] = bg
     for r in range(rows):
         for c in range(cols):
             v = inten[r, c]
+            if v < 0.04:                    # no faint dot grid behind the wave
+                continue
             col = hot if v > 1 else bg + (acc - bg) * v
             for rep in (0, cols):
                 xx = (c + rep) * cell
@@ -314,8 +315,8 @@ def knot_frame(i, n, W=40, H=20):
     out = [[" "] * W for _ in range(H)]
     zb = [[-1e9] * W for _ in range(H)]
     th = 2 * math.pi * i / n
-    A = 0.55 + 0.25 * math.sin(th)      # a gentle tilt that rocks back and forth
-    B = th                              # one full turn per loop
+    A = 0.5 + th                        # tumbles on two axes, one full turn of each per loop
+    B = th
     cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
 
     def P_(u):
@@ -377,7 +378,7 @@ def shade(line):
     return "".join(out)
 
 
-def knot(cx, top, n=75, step=1 / 15, size=9.8, lh=10.4):
+def knot(cx, top, n=96, step=1 / 12, size=9.8, lh=10.4):
     W = 40
     x0 = cx - W * size * 0.6 / 2
     frames = []
@@ -455,16 +456,19 @@ def hero(stats):
     b.append(f'<path d="M{div} 68V{py + ph - 22}" stroke="{FRAME}" stroke-width="1.2"'
              f'{reveal(3.6, "sy", f"{div}px {(68 + py + ph - 22) / 2:.0f}px")}/>')
     x0, xr = div + 24, px + pw - 24
-    b.append(f'<g{reveal(3.95)}>{t(x0, 80, "About", 13, "p w")}</g>')
+    rows = 24                                       # a slim wave
+    block = 22 + 20 * len(ABOUT) + 14 + 44 + rows * 4 + 26     # About heading to caption baseline
+    ry = 80 + max(0, (346 - 80 - block) // 2)       # centre the column against the knot and logos
+    b.append(f'<g{reveal(3.95)}>{t(x0, ry, "About", 13, "p w")}</g>')
     for k, line in enumerate(ABOUT):
-        b.append(f'<g{reveal(4.0 + k * .06)}>{t(x0, 102 + k * 20, line, 13)}</g>')
-    dy = 102 + 20 * (len(ABOUT) - 1) + 14          # the Timeline block sits under however many About lines
+        b.append(f'<g{reveal(4.0 + k * .06)}>{t(x0, ry + 22 + k * 20, line, 13)}</g>')
+    dy = ry + 22 + 20 * (len(ABOUT) - 1) + 14       # the Timeline block sits under however many About lines
     b.append(f'<path d="M{x0} {dy}H{xr}" stroke="{FRAME}" stroke-width="1"{reveal(4.12, "sx", f"{x0}px {dy}px")}/>')
     total = stats["total"]
     b.append(f'<g{reveal(4.18)}>{t(x0, dy + 28, "Timeline", 13, "p w")}'
              f'{t(xr, dy + 28, f"{fmt(total)} contributions", 12, "m", "end")}</g>')
     wy = dy + 44
-    cols, rows = (xr - x0) // 4, max(20, (py + ph - 46 - wy) // 4)
+    cols = (xr - x0) // 4
     wcss, wbody = wave_group(stats["weeks"], x0, wy, cols, rows)
     b.append(f'<g{reveal(4.26, "fade")}><rect x="{x0 - .5}" y="{wy - .5}" width="{cols * 4 + 1}" height="{rows * 4 + 1}" '
              f'rx="3" fill="none" stroke="{LINE}"/>{wbody}</g>')
