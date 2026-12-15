@@ -27,7 +27,7 @@ jobs:
       - name: Install build dependencies
         run: |
           npm install --no-save geist @fontsource/doto simple-icons
-          python -m pip install numpy pillow fonttools brotli
+          python -m pip install numpy pillow fonttools brotli scipy
       - name: Build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

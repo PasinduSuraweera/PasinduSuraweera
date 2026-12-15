@@ -408,6 +408,65 @@ def knot(n=120, step=0.1):
     return css, "".join(frames)
 
 
+# ---------- hero art: the project marks ----------
+def marks_art():
+    """The four project marks as an ASCII flipbook, with each name fading in at the column's bottom-left."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import marks
+    size = marks.SIZE
+    tone = {c: ("kd" if i <= 3 else "km" if i <= 7 else "kh") for i, c in enumerate(marks.RAMP)}
+    n, L = int(marks.T * marks.FPS), marks.T
+
+    def layered(lines, style):
+        adv = size * .6; parts = []
+        for cls in ("kd", "km", "kh"):
+            rows = []
+            for r, l in enumerate(lines):
+                s_ = "".join(ch if ch != " " and tone[ch] == cls else " " for ch in l).rstrip()
+                if s_.strip():
+                    lead = len(s_) - len(s_.lstrip())
+                    rows.append(f'<tspan x="{lead * adv:.1f}" y="{(r + 1) * size - 2:.1f}">{esc(s_.lstrip())}</tspan>')
+            if rows:
+                parts.append(f'<text class="{cls}" xml:space="preserve">{"".join(rows)}</text>')
+        return f'<g class="kn" style="{style}">{"".join(parts)}</g>'
+
+    def periodic(points, prop, fmt):
+        pts = sorted(((t % L, v) for t, v in points), key=lambda x: x[0])
+        ext = [(t - L, v) for t, v in pts] + pts + [(t + L, v) for t, v in pts]
+        def at(x):
+            for (t0, v0), (t1, v1) in zip(ext, ext[1:]):
+                if t0 <= x <= t1:
+                    return v0 if t1 == t0 else v0 + (v1 - v0) * (x - t0) / (t1 - t0)
+            return pts[0][1]
+        stops = [(0, at(0))] + pts + [(L, at(L))]
+        return "".join(f"{100 * t / L:.3f}%{{{prop}:{fmt(v)}}}" for t, v in stops)
+
+    pct = lambda k: f"{100 * k / n:.4f}%"
+    css = [f"@keyframes k{i}{{0%{{opacity:0}}{pct(i)}{{opacity:1}}{pct(i + 1)}{{opacity:0}}100%{{opacity:0}}}}" for i in range(n)]
+    css.append(f".kn{{opacity:0}}.kn text{{font-size:{size}px}}")
+    frames = "".join(layered(marks.frame(i), f"animation:k{i} {L:g}s steps(1,end) infinite") for i in range(n))
+    seg = marks.HOLD + marks.MORPH
+    labels = []
+    for k, nm in enumerate(marks.NAMES):
+        a = k * seg - marks.MORPH * .35            # the mark is nearly formed
+        z = k * seg + marks.HOLD + marks.MORPH * .15   # the next morph has just begun
+        css.append(f"@keyframes lk{k}{{" + periodic([(a - .01, 0), (a, 1), (z - .3, 1), (z, 0)], "opacity", lambda v: f"{v:.3f}") + "}"
+                   f"@keyframes ly{k}{{" + periodic([(a - .01, 4), (a + .45, 0), (z - .3, 0), (z, -3)], "transform", lambda v: f"translateY({v:.2f}px)") + "}")
+        spans = []
+        for j, ch in enumerate(nm):
+            t0 = a + .08 * j
+            css.append(f"@keyframes c{k}_{j}{{" + periodic([(t0 - .01, 0), (t0, 0), (t0 + .35, 1), (z - .3, 1), (z - .29, 1), (t0 - .02, 0)],
+                                                          "fill-opacity", lambda v: f"{v:.3f}") + "}")
+            spans.append(f'<tspan style="animation:c{k}_{j} {L:g}s linear infinite">{esc(ch)}</tspan>')
+        labels.append(f'<g class="lk" style="animation:lk{k} {L:g}s linear infinite,ly{k} {L:g}s cubic-bezier(.2,.8,.2,1) infinite">'
+                      f'<text class="nm" x="{{nx:.1f}}" y="{{ny:.1f}}">{"".join(spans)}</text></g>')
+    css.append(".lk{opacity:0}.nm{font-size:13px;letter-spacing:-.2px;fill:#a1a1a1}"
+               ".lbl{animation:lbl .5s ease 4.1s both}@keyframes lbl{from{opacity:0}to{opacity:1}}"
+               "@media(prefers-reduced-motion:reduce){.lk,.lk tspan,.lbl{animation:none!important}.lk:first-of-type{opacity:1}}")
+    return "".join(css), frames, labels, (marks.COLS, marks.ROWS, size)
+
+
 # ---------- hero card, laid out to Leon's measurements ----------
 # the load-in: a warp of ASCII streaks, the knot flies in, the card draws itself
 EASE = "cubic-bezier(.2,.8,.2,1)"
@@ -456,14 +515,18 @@ def hero(stats):
              f'{t(BX + 21, BY + 4.5, LOGIN, 13, "")}</g>')
     b.append(f'<path d="M{DIV} {BY + 22}V{BY + BH - 22}" stroke="{FRAME}" stroke-width="1.2"'
              f'{reveal(3.6, "sy", f"{DIV}px {BY + BH / 2:.0f}px")}/>')
-    # the knot: a dot in the middle, swells to centre stage, then settles into its slot
-    kcss, kbody = knot()
-    artW, artH = ART["cols"] * ART["size"] * 0.6, ART["rows"] * ART["size"]
+    # the art (the project marks): a dot in the middle, swells to centre stage, then settles into its slot
+    kcss, kbody, labels, (acols, arows, asize) = marks_art()
+    artW, artH = acols * asize * 0.6, arows * asize
     mid = BX + (DIV - BX) / 2
     at = lambda x, y, s: f"translate({x:.1f}px,{y:.1f}px) scale({s})"
     deep = at(cx - artW * .02, cy - artH * .02, .04)
     centre = at(cx - artW * .9, cy - artH * .9, 1.8)
-    land = at(mid - artW / 2, BY + 40, 1)
+    land_x, land_y = mid - artW / 2, BY + 34
+    land = at(land_x, land_y, 1)
+    # each mark's name sits at the column's bottom-left, just above the stack logos
+    kbody += '<g class="lbl">' + "".join(l.replace("{nx:.1f}", f"{BX + 24 - land_x:.1f}").replace("{ny:.1f}", f"{BY + BH - 42 - land_y:.1f}")
+                                       for l in labels) + "</g>"
     fly = (f"@keyframes kg{{0%{{opacity:0;transform:{deep}}}9%{{opacity:0;transform:{deep};animation-timing-function:cubic-bezier(.16,1,.3,1)}}"
            f"34%{{opacity:1;transform:{centre}}}64%{{opacity:1;transform:{centre};animation-timing-function:cubic-bezier(.7,0,.25,1)}}"
            f"79%{{opacity:1;transform:{land}}}100%{{opacity:1;transform:{land}}}}}"
@@ -474,8 +537,7 @@ def hero(stats):
     bar += [f'<circle cx="{L + 20 + i * 18}" cy="15" r="5.5" fill="{FRAME}"/>' for i in range(3)]
     bar.append(t(W / 2, 19.5, f"~/{LOGIN}", 12, "m", "middle"))
     b.append(f'<g{reveal(2.85, "fade", dur=.3)}>{"".join(bar)}</g>')
-    # left column: name above the knot, the stack as plain logos below it
-    b.append(f'<g{reveal(3.9)}>{t(mid, BY + 30, "Pasindu Suraweera", 14.5, "p w", "middle")}</g>')
+    # left column: the stack as plain logos at the bottom
     for k, (slug, _) in enumerate(STACK):
         b.append(f'<g{reveal(4.0 + k * .04)}>{icon(slug, BX + 24 + k * 24, BY + BH - 30, 14, M)}</g>')
     # right column: About, then the Timeline wave
@@ -517,7 +579,7 @@ def hero(stats):
            "@keyframes cr{50%{opacity:0}}.cr{animation:cr 1.05s steps(1) infinite}"
            "@media(prefers-reduced-motion:reduce){.tape,.rd,.gl,.cr,.kg,.dr,g[style],path[style]{animation:none!important}"
            ".warp{display:none}}")
-    title = (f"Pasindu Suraweera. A terminal-style card with a spinning ASCII knot. "
+    title = (f"Pasindu Suraweera. A terminal-style card where his project logos (Timeline, Basis, Biome, Citetax) turn and morph in ASCII. "
              f"About: {' '.join(ABOUT)} Stack: {', '.join(n for _, n in STACK)}. Timeline: {fmt(total)} contributions in the last year, "
              "drawn as a pixel wave with a surfer.")
     return svg(W, H, title, "".join(b), css)
