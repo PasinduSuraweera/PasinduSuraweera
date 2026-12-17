@@ -1,3 +1,5 @@
+# Copyright 2026 Pasindu Suraweera. All rights reserved.
+# Not licensed for reuse. Do not copy, adapt or recreate this generator or its output for another profile.
 """The hero art: Pasindu's four project marks (Timeline, Basis, Biome, Citetax) as extruded 3D slabs,
 ray-marched into the knot's ASCII grid and lighting, turning gently and morphing one into the next."""
 import math, os, sys
